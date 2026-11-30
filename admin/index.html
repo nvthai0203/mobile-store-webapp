@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mobile Store — Quản trị</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body class="min-h-screen bg-slate-100 text-slate-900">
+    <div id="app-header"></div>
+
+    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Quản lý sản phẩm
+          </h1>
+          <p class="mt-1 text-sm text-slate-600">
+            Thêm, sửa, xóa, tìm kiếm và sắp xếp theo giá.
+          </p>
+        </div>
+        <button
+          id="open-create-btn"
+          type="button"
+          class="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500"
+        >
+          + Thêm sản phẩm
+        </button>
+      </div>
+
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label class="relative block flex-1">
+          <span class="sr-only">Tìm kiếm</span>
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Tìm theo tên sản phẩm..."
+            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+          />
+        </label>
+        <select
+          id="sort-select"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+        >
+          <option value="default">Sắp xếp: mặc định</option>
+          <option value="price-asc">Giá: thấp → cao</option>
+          <option value="price-desc">Giá: cao → thấp</option>
+        </select>
+      </div>
+
+      <p id="admin-status" class="mb-3 text-sm text-slate-500"></p>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+          <thead class="bg-slate-50 text-slate-600">
+            <tr>
+              <th class="px-3 py-3 font-medium">Ảnh</th>
+              <th class="px-3 py-3 font-medium">Tên</th>
+              <th class="px-3 py-3 font-medium">Giá</th>
+              <th class="px-3 py-3 font-medium">Type</th>
+              <th class="px-3 py-3 font-medium">Màn hình</th>
+              <th class="px-3 py-3 font-medium">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admin-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <div
+      id="product-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+    >
+      <div
+        class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6"
+      >
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="modal-title" class="text-lg font-bold">Thêm sản phẩm</h2>
+          <button
+            id="close-modal-btn"
+            type="button"
+            class="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form id="product-form" class="space-y-3" novalidate>
+          <input type="hidden" id="product-id" />
+
+          <div>
+            <label class="mb-1 block text-sm font-medium" for="name">Tên *</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            />
+            <p data-error-for="name" class="mt-1 hidden text-xs text-rose-600"></p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-sm font-medium" for="price">Giá *</label>
+              <input
+                id="price"
+                name="price"
+                type="number"
+                min="1"
+                step="1"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+              />
+              <p data-error-for="price" class="mt-1 hidden text-xs text-rose-600"></p>
+            </div>
+            <div>
+              <label class="mb-1 block text-sm font-medium" for="type">Type *</label>
+              <select
+                id="type"
+                name="type"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+              >
+                <option value="">-- Chọn --</option>
+                <option value="samsung">samsung</option>
+                <option value="iphone">iphone</option>
+              </select>
+              <p data-error-for="type" class="mt-1 hidden text-xs text-rose-600"></p>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium" for="img">URL ảnh *</label>
+            <input
+              id="img"
+              name="img"
+              type="url"
+              placeholder="https://..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            />
+            <p data-error-for="img" class="mt-1 hidden text-xs text-rose-600"></p>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium" for="screen">Màn hình *</label>
+            <input
+              id="screen"
+              name="screen"
+              type="text"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            />
+            <p data-error-for="screen" class="mt-1 hidden text-xs text-rose-600"></p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-sm font-medium" for="backCamera"
+                >Camera sau *</label
+              >
+              <input
+                id="backCamera"
+                name="backCamera"
+                type="text"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+              />
+              <p data-error-for="backCamera" class="mt-1 hidden text-xs text-rose-600"></p>
+            </div>
+            <div>
+              <label class="mb-1 block text-sm font-medium" for="frontCamera"
+                >Camera trước *</label
+              >
+              <input
+                id="frontCamera"
+                name="frontCamera"
+                type="text"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+              />
+              <p data-error-for="frontCamera" class="mt-1 hidden text-xs text-rose-600"></p>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium" for="desc">Mô tả *</label>
+            <textarea
+              id="desc"
+              name="desc"
+              rows="3"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            ></textarea>
+            <p data-error-for="desc" class="mt-1 hidden text-xs text-rose-600"></p>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              id="cancel-modal-btn"
+              type="button"
+              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            >
+              Lưu
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

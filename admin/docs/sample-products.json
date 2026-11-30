@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Samsung Galaxy S24",
+    "price": 18990000,
+    "screen": "6.2 inch Dynamic AMOLED",
+    "backCamera": "50MP + 12MP + 10MP",
+    "frontCamera": "12MP",
+    "img": "https://picsum.photos/seed/samsung-s24/400/400",
+    "desc": "Flagship Samsung mỏng nhẹ, hiệu năng mạnh.",
+    "type": "samsung"
+  },
+  {
+    "name": "iPhone 15",
+    "price": 21990000,
+    "screen": "6.1 inch Super Retina XDR",
+    "backCamera": "48MP + 12MP",
+    "frontCamera": "12MP",
+    "img": "https://picsum.photos/seed/iphone-15/400/400",
+    "desc": "iPhone 15 với Dynamic Island và USB-C.",
+    "type": "iphone"
+  }
+]
