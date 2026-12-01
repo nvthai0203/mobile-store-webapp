@@ -18,6 +18,7 @@ import {
   searchProducts,
   showFormErrors,
   sortProducts,
+  updateImagePreview,
 } from "./ui/adminTable.js";
 
 /** @type {import('./models/Product.js').Product[]} */
@@ -26,6 +27,7 @@ let currentPage = 1;
 /** @type {string | null} */
 let pendingDeleteId = null;
 let isDeleting = false;
+let isSaving = false;
 
 function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
@@ -44,12 +46,26 @@ function getDeleteModal() {
   return document.getElementById("delete-confirm-modal");
 }
 
+function setSaveLoading(loading) {
+  const saveBtn = document.getElementById("save-product-btn");
+  const cancelBtn = document.getElementById("cancel-modal-btn");
+  const closeBtn = document.getElementById("close-modal-btn");
+  if (saveBtn) {
+    saveBtn.disabled = loading;
+    saveBtn.textContent = loading ? "Đang lưu..." : "Lưu";
+  }
+  if (cancelBtn) cancelBtn.disabled = loading;
+  if (closeBtn) closeBtn.disabled = loading;
+}
+
 function openModal(mode, product = null) {
   const modal = getModal();
   const title = document.getElementById("modal-title");
   const form = document.getElementById("product-form");
   if (!modal || !form) return;
 
+  isSaving = false;
+  setSaveLoading(false);
   title.textContent = mode === "edit" ? "Cập nhật sản phẩm" : "Thêm sản phẩm";
   fillProductForm(form, product);
   clearFormErrors(form);
@@ -58,8 +74,11 @@ function openModal(mode, product = null) {
 }
 
 function closeModal() {
+  if (isSaving) return;
   const modal = getModal();
   if (!modal) return;
+  setSaveLoading(false);
+  updateImagePreview("");
   modal.classList.add("hidden");
   modal.classList.remove("flex");
 }
@@ -73,10 +92,22 @@ function setDeleteConfirmLoading(loading) {
 
 function openDeleteConfirm(id) {
   const modal = getDeleteModal();
+  const message = document.getElementById("delete-confirm-message");
   if (!modal) return;
+
+  const product = allProducts.find((item) => String(item.id) === String(id));
+  const productName = product?.name?.trim();
+
   pendingDeleteId = String(id);
   isDeleting = false;
   setDeleteConfirmLoading(false);
+
+  if (message) {
+    message.textContent = productName
+      ? `Bạn có chắc muốn xóa sản phẩm "${productName}"?`
+      : "Bạn có chắc muốn xóa sản phẩm này?";
+  }
+
   modal.classList.remove("hidden");
   modal.classList.add("flex");
 }
@@ -115,6 +146,24 @@ async function confirmDelete() {
   }
 }
 
+function hasActiveFilters() {
+  const keyword = document.getElementById("search-input")?.value?.trim() || "";
+  const typeFilter = document.getElementById("type-filter")?.value || "all";
+  const sortMode = document.getElementById("sort-select")?.value || "default";
+  return Boolean(keyword) || typeFilter !== "all" || sortMode !== "default";
+}
+
+function clearFilters() {
+  const searchInput = document.getElementById("search-input");
+  const typeFilter = document.getElementById("type-filter");
+  const sortSelect = document.getElementById("sort-select");
+  if (searchInput) searchInput.value = "";
+  if (typeFilter) typeFilter.value = "all";
+  if (sortSelect) sortSelect.value = "default";
+  currentPage = 1;
+  refreshTable();
+}
+
 function getFilteredProducts() {
   const keyword = document.getElementById("search-input")?.value || "";
   const typeFilter = document.getElementById("type-filter")?.value || "all";
@@ -129,10 +178,17 @@ function refreshTable() {
   const list = getFilteredProducts();
   const pagination = paginateProducts(list, currentPage, PAGE_SIZE);
   currentPage = pagination.page;
+  const filtersActive = hasActiveFilters();
 
   renderAdminTable(document.getElementById("admin-table-body"), pagination.items, {
     onEdit: (product) => openModal("edit", product),
     onDelete: (id) => openDeleteConfirm(id),
+    emptyMessage:
+      pagination.total === 0 && filtersActive
+        ? "Không có sản phẩm khớp bộ lọc hiện tại."
+        : "Không có sản phẩm nào.",
+    onClearFilters:
+      pagination.total === 0 && filtersActive ? clearFilters : undefined,
   });
 
   renderPagination(
@@ -168,6 +224,7 @@ async function loadProducts() {
     renderAdminTable(document.getElementById("admin-table-body"), [], {
       onEdit: () => {},
       onDelete: () => {},
+      emptyMessage: "Không tải được dữ liệu từ MockAPI.",
     });
     renderPagination(
       document.getElementById("admin-pagination"),
@@ -222,10 +279,20 @@ function bindEvents() {
     refreshTable();
   });
 
+  const imgInput = document.getElementById("img");
+  imgInput?.addEventListener("input", () => {
+    updateImagePreview(imgInput.value);
+  });
+  imgInput?.addEventListener("change", () => {
+    updateImagePreview(imgInput.value);
+  });
+
   document
     .getElementById("product-form")
     ?.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (isSaving) return;
+
       const form = event.currentTarget;
       const values = readProductForm(form);
       const { valid, errors } = validateProductForm(values);
@@ -246,6 +313,9 @@ function bindEvents() {
         type: values.type,
       };
 
+      isSaving = true;
+      setSaveLoading(true);
+
       try {
         if (values.id) {
           const updated = await updateProduct(values.id, payload);
@@ -259,10 +329,14 @@ function bindEvents() {
           currentPage = 1;
           setStatus("Đã thêm sản phẩm mới.");
         }
+        isSaving = false;
+        setSaveLoading(false);
         closeModal();
         refreshTable();
       } catch (error) {
         console.error(error);
+        isSaving = false;
+        setSaveLoading(false);
         setStatus("Lưu sản phẩm thất bại.", true);
       }
     });
