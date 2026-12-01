@@ -21,20 +21,25 @@ import {
   searchProducts,
   showFormErrors,
   sortProducts,
+  syncSelectAllCheckbox,
   updateImagePreview,
 } from "./ui/adminTable.js";
 
 /** @type {import('./models/Product.js').Product[]} */
 let allProducts = [];
 let currentPage = 1;
-/** @type {string | null} */
-let pendingDeleteId = null;
+/** @type {Set<string>} */
+let selectedIds = new Set();
+/** @type {string[]} */
+let pendingDeleteIds = [];
 /** @type {import('./models/Product.js').Product | null} */
 let pendingDetailProduct = null;
 let isDeleting = false;
 let isSaving = false;
 /** @type {number | null} */
 let toastTimer = null;
+/** @type {import('./models/Product.js').Product[]} */
+let currentPageProducts = [];
 
 function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
@@ -176,27 +181,85 @@ function closeModal() {
 
 function setDeleteConfirmLoading(loading) {
   const confirmBtn = document.getElementById("confirm-delete-btn");
-  if (!confirmBtn) return;
-  confirmBtn.disabled = loading;
-  confirmBtn.textContent = loading ? "Đang xóa..." : "Xóa";
+  const bulkBtn = document.getElementById("bulk-delete-btn");
+  if (confirmBtn) {
+    confirmBtn.disabled = loading;
+    confirmBtn.textContent = loading ? "Đang xóa..." : "Xóa";
+  }
+  if (bulkBtn) bulkBtn.disabled = loading || selectedIds.size === 0;
 }
 
-function openDeleteConfirm(id) {
+function updateBulkToolbar() {
+  const toolbar = document.getElementById("bulk-actions");
+  const countEl = document.getElementById("bulk-selected-count");
+  const bulkBtn = document.getElementById("bulk-delete-btn");
+  const count = selectedIds.size;
+
+  if (toolbar) {
+    toolbar.classList.toggle("hidden", count === 0);
+    toolbar.classList.toggle("flex", count > 0);
+  }
+  if (countEl) {
+    countEl.textContent = `Đã chọn ${count} sản phẩm`;
+  }
+  if (bulkBtn) {
+    bulkBtn.disabled = isDeleting || count === 0;
+  }
+}
+
+function pruneSelectedIds() {
+  const existing = new Set(allProducts.map((item) => String(item.id)));
+  selectedIds = new Set([...selectedIds].filter((id) => existing.has(id)));
+}
+
+function toggleSelect(id, checked) {
+  const key = String(id);
+  if (checked) selectedIds.add(key);
+  else selectedIds.delete(key);
+  updateBulkToolbar();
+  syncSelectAllCheckbox(
+    document.getElementById("select-all-page"),
+    currentPageProducts,
+    selectedIds
+  );
+}
+
+function toggleSelectPage(checked) {
+  currentPageProducts.forEach((product) => {
+    const id = String(product.id);
+    if (checked) selectedIds.add(id);
+    else selectedIds.delete(id);
+  });
+  updateBulkToolbar();
+  refreshTable();
+}
+
+function openDeleteConfirm(ids) {
   const modal = getDeleteModal();
   const message = document.getElementById("delete-confirm-message");
   if (!modal) return;
 
-  const product = allProducts.find((item) => String(item.id) === String(id));
-  const productName = product?.name?.trim();
+  const list = (Array.isArray(ids) ? ids : [ids])
+    .map((id) => String(id))
+    .filter(Boolean);
+  if (!list.length) return;
 
-  pendingDeleteId = String(id);
+  pendingDeleteIds = list;
   isDeleting = false;
   setDeleteConfirmLoading(false);
 
   if (message) {
-    message.textContent = productName
-      ? `Bạn có chắc muốn xóa sản phẩm "${productName}"?`
-      : "Bạn có chắc muốn xóa sản phẩm này?";
+    if (list.length === 1) {
+      const product = allProducts.find(
+        (item) => String(item.id) === String(list[0])
+      );
+      const productName = product?.name?.trim();
+      message.textContent = productName
+        ? `Bạn có chắc muốn xóa sản phẩm "${productName}"?`
+        : "Bạn có chắc muốn xóa sản phẩm này?";
+    } else {
+      message.textContent = `Bạn có chắc muốn xóa ${list.length} sản phẩm đã chọn?`;
+    }
   }
 
   modal.classList.remove("hidden");
@@ -210,7 +273,7 @@ function closeDeleteConfirm() {
   if (isDeleting) return;
   const modal = getDeleteModal();
   if (!modal) return;
-  pendingDeleteId = null;
+  pendingDeleteIds = [];
   setDeleteConfirmLoading(false);
   modal.classList.add("hidden");
   modal.classList.remove("flex");
@@ -218,26 +281,52 @@ function closeDeleteConfirm() {
 }
 
 async function confirmDelete() {
-  if (!pendingDeleteId || isDeleting) return;
+  if (!pendingDeleteIds.length || isDeleting) return;
 
-  const id = pendingDeleteId;
+  const ids = [...pendingDeleteIds];
   isDeleting = true;
   setDeleteConfirmLoading(true);
 
-  try {
-    await deleteProduct(id);
-    allProducts = allProducts.filter((item) => String(item.id) !== String(id));
-    pendingDeleteId = null;
-    isDeleting = false;
-    setDeleteConfirmLoading(false);
-    closeDeleteConfirm();
-    refreshTable();
-    showToast("Đã xóa sản phẩm.", "success");
-  } catch (error) {
-    console.error(error);
-    isDeleting = false;
-    setDeleteConfirmLoading(false);
+  const deletedIds = [];
+  let failCount = 0;
+  for (const id of ids) {
+    try {
+      await deleteProduct(id);
+      deletedIds.push(id);
+    } catch (error) {
+      failCount += 1;
+      console.error(error);
+    }
+  }
+
+  if (deletedIds.length) {
+    const deletedSet = new Set(deletedIds.map(String));
+    allProducts = allProducts.filter(
+      (item) => !deletedSet.has(String(item.id))
+    );
+    deletedIds.forEach((id) => selectedIds.delete(String(id)));
+  }
+
+  pendingDeleteIds = [];
+  isDeleting = false;
+  setDeleteConfirmLoading(false);
+  closeDeleteConfirm();
+  refreshTable();
+
+  if (failCount === 0) {
+    showToast(
+      deletedIds.length === 1
+        ? "Đã xóa sản phẩm."
+        : `Đã xóa ${deletedIds.length} sản phẩm.`,
+      "success"
+    );
+  } else if (deletedIds.length === 0) {
     showToast("Xóa thất bại. Thử lại sau.", "error");
+  } else {
+    showToast(
+      `Đã xóa ${deletedIds.length} sản phẩm, ${failCount} thất bại.`,
+      "error"
+    );
   }
 }
 
@@ -270,15 +359,19 @@ function getFilteredProducts() {
 }
 
 function refreshTable() {
+  pruneSelectedIds();
   const list = getFilteredProducts();
   const pagination = paginateProducts(list, currentPage, PAGE_SIZE);
   currentPage = pagination.page;
+  currentPageProducts = pagination.items;
   const filtersActive = hasActiveFilters();
 
   renderAdminTable(document.getElementById("admin-table-body"), pagination.items, {
     onEdit: (product) => openModal("edit", product),
     onDelete: (id) => openDeleteConfirm(id),
     onDetail: (product) => openDetailModal(product),
+    selectedIds,
+    onToggleSelect: toggleSelect,
     emptyMessage:
       pagination.total === 0 && filtersActive
         ? "Không có sản phẩm khớp bộ lọc hiện tại."
@@ -286,6 +379,13 @@ function refreshTable() {
     onClearFilters:
       pagination.total === 0 && filtersActive ? clearFilters : undefined,
   });
+
+  syncSelectAllCheckbox(
+    document.getElementById("select-all-page"),
+    currentPageProducts,
+    selectedIds
+  );
+  updateBulkToolbar();
 
   renderPagination(
     document.getElementById("admin-pagination"),
@@ -363,6 +463,17 @@ function bindEvents() {
   getDeleteModal()?.addEventListener("click", (event) => {
     if (event.target === getDeleteModal()) closeDeleteConfirm();
   });
+
+  document.getElementById("bulk-delete-btn")?.addEventListener("click", () => {
+    if (!selectedIds.size || isDeleting) return;
+    openDeleteConfirm([...selectedIds]);
+  });
+
+  document
+    .getElementById("select-all-page")
+    ?.addEventListener("change", (event) => {
+      toggleSelectPage(Boolean(event.target.checked));
+    });
 
   document
     .getElementById("close-detail-modal-btn")
