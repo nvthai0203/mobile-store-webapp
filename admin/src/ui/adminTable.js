@@ -222,9 +222,19 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
 export function renderAdminTable(
   container,
   products,
-  { onEdit, onDelete, onDetail, emptyMessage, onClearFilters }
+  {
+    onEdit,
+    onDelete,
+    onDetail,
+    selectedIds,
+    onToggleSelect,
+    emptyMessage,
+    onClearFilters,
+  }
 ) {
   if (!container) return;
+
+  const selected = selectedIds instanceof Set ? selectedIds : new Set();
 
   if (!products.length) {
     const message = emptyMessage || "Không có sản phẩm nào.";
@@ -244,7 +254,7 @@ export function renderAdminTable(
 
     container.innerHTML = `
       <tr>
-        <td colspan="6" class="px-3 py-10 text-center text-slate-500">
+        <td colspan="7" class="px-3 py-10 text-center text-slate-500">
           <p>${escapeHtml(message)}</p>
           ${clearButton}
         </td>
@@ -260,9 +270,20 @@ export function renderAdminTable(
   const placeholderAttr = escapeHtml(PLACEHOLDER_IMG);
 
   container.innerHTML = products
-    .map(
-      (product) => `
+    .map((product) => {
+      const id = String(product.id);
+      const checked = selected.has(id) ? "checked" : "";
+      return `
       <tr>
+        <td class="px-3 py-3">
+          <input
+            type="checkbox"
+            data-select-id="${id}"
+            class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+            ${checked}
+            aria-label="Chọn sản phẩm ${escapeHtml(product.name || id)}"
+          />
+        </td>
         <td class="px-3 py-3">
           <img
             src="${resolveImg(product.img)}"
@@ -304,9 +325,16 @@ export function renderAdminTable(
           </div>
         </td>
       </tr>
-    `
-    )
+    `;
+    })
     .join("");
+
+  container.querySelectorAll("[data-select-id]").forEach((checkbox) => {
+    checkbox.addEventListener("change", () => {
+      const id = checkbox.getAttribute("data-select-id");
+      if (id && onToggleSelect) onToggleSelect(id, checkbox.checked);
+    });
+  });
 
   container.querySelectorAll("[data-detail-id]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -330,6 +358,22 @@ export function renderAdminTable(
       onDelete(id);
     });
   });
+}
+
+export function syncSelectAllCheckbox(checkbox, pageProducts, selectedIds) {
+  if (!checkbox) return;
+  const ids = (pageProducts || []).map((product) => String(product.id));
+  if (!ids.length) {
+    checkbox.checked = false;
+    checkbox.indeterminate = false;
+    checkbox.disabled = true;
+    return;
+  }
+
+  checkbox.disabled = false;
+  const selectedCount = ids.filter((id) => selectedIds.has(id)).length;
+  checkbox.checked = selectedCount === ids.length;
+  checkbox.indeterminate = selectedCount > 0 && selectedCount < ids.length;
 }
 
 export function clearFormErrors(form) {

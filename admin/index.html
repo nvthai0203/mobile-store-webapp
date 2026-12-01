@@ -60,12 +60,39 @@
         </select>
       </div>
 
-      <p id="admin-status" class="mb-3 text-sm text-slate-500"></p>
+      <div
+        class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p id="admin-status" class="text-sm text-slate-500"></p>
+        <div
+          id="bulk-actions"
+          class="hidden items-center gap-3 self-start sm:self-auto"
+        >
+          <p id="bulk-selected-count" class="text-sm text-slate-600"></p>
+          <button
+            id="bulk-delete-btn"
+            type="button"
+            class="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Xóa đã chọn
+          </button>
+        </div>
+      </div>
 
       <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
           <thead class="bg-slate-50 text-slate-600">
             <tr>
+              <th class="px-3 py-3 font-medium">
+                <label class="inline-flex items-center gap-2">
+                  <input
+                    id="select-all-page"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                  />
+                  <span class="sr-only">Chọn tất cả trang này</span>
+                </label>
+              </th>
               <th class="px-3 py-3 font-medium">Ảnh</th>
               <th class="px-3 py-3 font-medium">Tên</th>
               <th class="px-3 py-3 font-medium">Giá</th>
