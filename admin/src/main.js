@@ -6,6 +6,7 @@ import {
 } from "./services/productService.js";
 import { validateProductForm } from "./utils/validate.js";
 import { renderHeader } from "./ui/layout.js";
+import { releaseFocus, trapFocus } from "./ui/modalFocus.js";
 import {
   PAGE_SIZE,
   clearFormErrors,
@@ -28,6 +29,8 @@ let currentPage = 1;
 let pendingDeleteId = null;
 let isDeleting = false;
 let isSaving = false;
+/** @type {number | null} */
+let toastTimer = null;
 
 function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
@@ -36,6 +39,28 @@ function setStatus(message, isError = false) {
   el.className = isError
     ? "mb-3 text-sm text-rose-600"
     : "mb-3 text-sm text-slate-500";
+}
+
+function showToast(message, type = "success") {
+  const toast = document.getElementById("admin-toast");
+  if (!toast) return;
+
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+
+  toast.textContent = message;
+  toast.className =
+    type === "error"
+      ? "fixed right-4 top-4 z-[60] max-w-sm rounded-lg bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg"
+      : "fixed right-4 top-4 z-[60] max-w-sm rounded-lg bg-sky-600 px-4 py-3 text-sm font-medium text-white shadow-lg";
+  toast.classList.remove("hidden");
+
+  toastTimer = window.setTimeout(() => {
+    toast.classList.add("hidden");
+    toastTimer = null;
+  }, 2500);
 }
 
 function getModal() {
@@ -71,6 +96,9 @@ function openModal(mode, product = null) {
   clearFormErrors(form);
   modal.classList.remove("hidden");
   modal.classList.add("flex");
+  trapFocus(modal, {
+    onEscape: () => closeModal(),
+  });
 }
 
 function closeModal() {
@@ -81,6 +109,7 @@ function closeModal() {
   updateImagePreview("");
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  releaseFocus();
 }
 
 function setDeleteConfirmLoading(loading) {
@@ -110,6 +139,9 @@ function openDeleteConfirm(id) {
 
   modal.classList.remove("hidden");
   modal.classList.add("flex");
+  trapFocus(modal, {
+    onEscape: () => closeDeleteConfirm(),
+  });
 }
 
 function closeDeleteConfirm() {
@@ -120,6 +152,7 @@ function closeDeleteConfirm() {
   setDeleteConfirmLoading(false);
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  releaseFocus();
 }
 
 async function confirmDelete() {
@@ -137,12 +170,12 @@ async function confirmDelete() {
     setDeleteConfirmLoading(false);
     closeDeleteConfirm();
     refreshTable();
-    setStatus("Đã xóa sản phẩm.");
+    showToast("Đã xóa sản phẩm.", "success");
   } catch (error) {
     console.error(error);
     isDeleting = false;
     setDeleteConfirmLoading(false);
-    setStatus("Xóa thất bại. Thử lại sau.", true);
+    showToast("Xóa thất bại. Thử lại sau.", "error");
   }
 }
 
@@ -221,6 +254,7 @@ async function loadProducts() {
   } catch (error) {
     console.error(error);
     setStatus("Không tải được dữ liệu từ MockAPI.", true);
+    showToast("Không tải được dữ liệu từ MockAPI.", "error");
     renderAdminTable(document.getElementById("admin-table-body"), [], {
       onEdit: () => {},
       onDelete: () => {},
@@ -322,12 +356,12 @@ function bindEvents() {
           allProducts = allProducts.map((item) =>
             String(item.id) === String(values.id) ? updated : item
           );
-          setStatus("Đã cập nhật sản phẩm.");
+          showToast("Đã cập nhật sản phẩm.", "success");
         } else {
           const created = await createProduct(payload);
           allProducts = [created, ...allProducts];
           currentPage = 1;
-          setStatus("Đã thêm sản phẩm mới.");
+          showToast("Đã thêm sản phẩm mới.", "success");
         }
         isSaving = false;
         setSaveLoading(false);
@@ -337,7 +371,7 @@ function bindEvents() {
         console.error(error);
         isSaving = false;
         setSaveLoading(false);
-        setStatus("Lưu sản phẩm thất bại.", true);
+        showToast("Lưu sản phẩm thất bại.", "error");
       }
     });
 }

@@ -61,11 +61,11 @@ export function searchProducts(products, keyword) {
     .trim()
     .toLowerCase();
   if (!q) return products;
-  return products.filter((product) =>
-    String(product.name || "")
-      .toLowerCase()
-      .includes(q)
-  );
+  return products.filter((product) => {
+    const name = String(product.name || "").toLowerCase();
+    const desc = String(product.desc || "").toLowerCase();
+    return name.includes(q) || desc.includes(q);
+  });
 }
 
 export function filterProductsByType(products, typeFilter) {
@@ -84,6 +84,18 @@ export function sortProducts(products, sortMode) {
     list.sort((a, b) => a.price - b.price);
   } else if (sortMode === "price-desc") {
     list.sort((a, b) => b.price - a.price);
+  } else if (sortMode === "name-asc") {
+    list.sort((a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""), "vi", {
+        sensitivity: "base",
+      })
+    );
+  } else if (sortMode === "name-desc") {
+    list.sort((a, b) =>
+      String(b.name || "").localeCompare(String(a.name || ""), "vi", {
+        sensitivity: "base",
+      })
+    );
   }
   return list;
 }
@@ -107,6 +119,31 @@ export function paginateProducts(products, page, pageSize = PAGE_SIZE) {
   };
 }
 
+export function getPageItems(page, totalPages) {
+  const safeTotal = Math.max(1, Number(totalPages) || 1);
+  const safePage = Math.min(Math.max(1, Number(page) || 1), safeTotal);
+
+  if (safeTotal <= 7) {
+    return Array.from({ length: safeTotal }, (_, index) => index + 1);
+  }
+
+  const pages = new Set([1, safeTotal, safePage, safePage - 1, safePage + 1]);
+  const sorted = [...pages]
+    .filter((value) => value >= 1 && value <= safeTotal)
+    .sort((a, b) => a - b);
+
+  /** @type {Array<number | string>} */
+  const items = [];
+  for (const value of sorted) {
+    const previous = items[items.length - 1];
+    if (typeof previous === "number" && value - previous > 1) {
+      items.push("…");
+    }
+    items.push(value);
+  }
+  return items;
+}
+
 export function renderPagination(container, { page, totalPages }, { onPageChange }) {
   if (!container) return;
 
@@ -117,24 +154,34 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
 
   const prevDisabled = page <= 1;
   const nextDisabled = page >= totalPages;
-  const pageButtons = Array.from({ length: totalPages }, (_, index) => {
-    const pageNumber = index + 1;
-    const isActive = pageNumber === page;
-    return `
-      <button
-        type="button"
-        data-page="${pageNumber}"
-        class="min-w-9 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition ${
-          isActive
-            ? "border-sky-600 bg-sky-600 text-white"
-            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-        }"
-        ${isActive ? "aria-current=\"page\"" : ""}
-      >
-        ${pageNumber}
-      </button>
-    `;
-  }).join("");
+  const pageButtons = getPageItems(page, totalPages)
+    .map((item) => {
+      if (item === "…") {
+        return `
+          <span class="min-w-9 px-1 py-1.5 text-center text-sm text-slate-400" aria-hidden="true">
+            …
+          </span>
+        `;
+      }
+
+      const pageNumber = item;
+      const isActive = pageNumber === page;
+      return `
+        <button
+          type="button"
+          data-page="${pageNumber}"
+          class="min-w-9 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition ${
+            isActive
+              ? "border-sky-600 bg-sky-600 text-white"
+              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          }"
+          ${isActive ? "aria-current=\"page\"" : ""}
+        >
+          ${pageNumber}
+        </button>
+      `;
+    })
+    .join("");
 
   container.innerHTML = `
     <button

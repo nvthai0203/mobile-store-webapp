@@ -36,7 +36,7 @@
           <input
             id="search-input"
             type="search"
-            placeholder="Tìm theo tên sản phẩm..."
+            placeholder="Tìm theo tên hoặc mô tả..."
             class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
           />
         </label>
@@ -55,6 +55,8 @@
           <option value="default">Sắp xếp: mặc định</option>
           <option value="price-asc">Giá: thấp → cao</option>
           <option value="price-desc">Giá: cao → thấp</option>
+          <option value="name-asc">Tên: A → Z</option>
+          <option value="name-desc">Tên: Z → A</option>
         </select>
       </div>
 
@@ -83,8 +85,18 @@
     </main>
 
     <div
+      id="admin-toast"
+      class="pointer-events-none fixed right-4 top-4 z-[60] hidden max-w-sm rounded-lg px-4 py-3 text-sm font-medium shadow-lg"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <div
       id="product-modal"
       class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
     >
       <div
         class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6"
@@ -237,10 +249,13 @@
     <div
       id="delete-confirm-modal"
       class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-modal-title"
     >
       <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
         <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-lg font-bold">Xác nhận xóa</h2>
+          <h2 id="delete-modal-title" class="text-lg font-bold">Xác nhận xóa</h2>
           <button
             id="close-delete-modal-btn"
             type="button"
