@@ -222,7 +222,7 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
 export function renderAdminTable(
   container,
   products,
-  { onEdit, onDelete, emptyMessage, onClearFilters }
+  { onEdit, onDelete, onDetail, emptyMessage, onClearFilters }
 ) {
   if (!container) return;
 
@@ -282,6 +282,13 @@ export function renderAdminTable(
           <div class="flex flex-wrap gap-2">
             <button
               type="button"
+              data-detail-id="${product.id}"
+              class="rounded border border-sky-200 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50"
+            >
+              Chi tiết
+            </button>
+            <button
+              type="button"
               data-edit-id="${product.id}"
               class="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
             >
@@ -300,6 +307,14 @@ export function renderAdminTable(
     `
     )
     .join("");
+
+  container.querySelectorAll("[data-detail-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.getAttribute("data-detail-id");
+      const product = products.find((item) => String(item.id) === String(id));
+      if (product && onDetail) onDetail(product);
+    });
+  });
 
   container.querySelectorAll("[data-edit-id]").forEach((button) => {
     button.addEventListener("click", () => {

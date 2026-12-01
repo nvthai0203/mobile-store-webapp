@@ -7,6 +7,7 @@ import {
 import { validateProductForm } from "./utils/validate.js";
 import { renderHeader } from "./ui/layout.js";
 import { releaseFocus, trapFocus } from "./ui/modalFocus.js";
+import { formatVnd } from "./utils/format.js";
 import {
   PAGE_SIZE,
   clearFormErrors,
@@ -16,6 +17,7 @@ import {
   readProductForm,
   renderAdminTable,
   renderPagination,
+  resolveImg,
   searchProducts,
   showFormErrors,
   sortProducts,
@@ -27,6 +29,8 @@ let allProducts = [];
 let currentPage = 1;
 /** @type {string | null} */
 let pendingDeleteId = null;
+/** @type {import('./models/Product.js').Product | null} */
+let pendingDetailProduct = null;
 let isDeleting = false;
 let isSaving = false;
 /** @type {number | null} */
@@ -69,6 +73,64 @@ function getModal() {
 
 function getDeleteModal() {
   return document.getElementById("delete-confirm-modal");
+}
+
+function getDetailModal() {
+  return document.getElementById("detail-modal");
+}
+
+function setDetailText(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = value || "—";
+}
+
+function openDetailModal(product) {
+  const modal = getDetailModal();
+  if (!modal || !product) return;
+
+  pendingDetailProduct = product;
+
+  const img = document.getElementById("detail-img");
+  if (img) {
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = resolveImg("");
+    };
+    img.src = resolveImg(product.img);
+    img.alt = product.name || "Ảnh sản phẩm";
+  }
+
+  setDetailText("detail-name", product.name);
+  setDetailText("detail-price", formatVnd(product.price));
+  setDetailText("detail-type", product.type);
+  setDetailText("detail-screen", product.screen);
+  setDetailText("detail-backCamera", product.backCamera);
+  setDetailText("detail-frontCamera", product.frontCamera);
+  setDetailText("detail-desc", product.desc);
+  setDetailText("detail-img-url", product.img);
+
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+  trapFocus(modal, {
+    onEscape: () => closeDetailModal(),
+  });
+}
+
+function closeDetailModal() {
+  const modal = getDetailModal();
+  if (!modal) return;
+  pendingDetailProduct = null;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  releaseFocus();
+}
+
+function editFromDetail() {
+  const product = pendingDetailProduct;
+  if (!product) return;
+  closeDetailModal();
+  openModal("edit", product);
 }
 
 function setSaveLoading(loading) {
@@ -216,6 +278,7 @@ function refreshTable() {
   renderAdminTable(document.getElementById("admin-table-body"), pagination.items, {
     onEdit: (product) => openModal("edit", product),
     onDelete: (id) => openDeleteConfirm(id),
+    onDetail: (product) => openDetailModal(product),
     emptyMessage:
       pagination.total === 0 && filtersActive
         ? "Không có sản phẩm khớp bộ lọc hiện tại."
@@ -258,6 +321,7 @@ async function loadProducts() {
     renderAdminTable(document.getElementById("admin-table-body"), [], {
       onEdit: () => {},
       onDelete: () => {},
+      onDetail: () => {},
       emptyMessage: "Không tải được dữ liệu từ MockAPI.",
     });
     renderPagination(
@@ -298,6 +362,20 @@ function bindEvents() {
 
   getDeleteModal()?.addEventListener("click", (event) => {
     if (event.target === getDeleteModal()) closeDeleteConfirm();
+  });
+
+  document
+    .getElementById("close-detail-modal-btn")
+    ?.addEventListener("click", closeDetailModal);
+  document
+    .getElementById("close-detail-btn")
+    ?.addEventListener("click", closeDetailModal);
+  document
+    .getElementById("detail-edit-btn")
+    ?.addEventListener("click", editFromDetail);
+
+  getDetailModal()?.addEventListener("click", (event) => {
+    if (event.target === getDetailModal()) closeDetailModal();
   });
 
   document.getElementById("search-input")?.addEventListener("input", () => {
