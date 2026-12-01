@@ -37,6 +37,90 @@ export function sortProducts(products, sortMode) {
   return list;
 }
 
+export const PAGE_SIZE = 10;
+
+export function paginateProducts(products, page, pageSize = PAGE_SIZE) {
+  const total = products.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1);
+  const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = products.slice(start, start + pageSize);
+
+  return {
+    items,
+    page: safePage,
+    totalPages,
+    total,
+    start: total === 0 ? 0 : start + 1,
+    end: total === 0 ? 0 : start + items.length,
+  };
+}
+
+export function renderPagination(container, { page, totalPages }, { onPageChange }) {
+  if (!container) return;
+
+  if (totalPages <= 1) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const prevDisabled = page <= 1;
+  const nextDisabled = page >= totalPages;
+  const pageButtons = Array.from({ length: totalPages }, (_, index) => {
+    const pageNumber = index + 1;
+    const isActive = pageNumber === page;
+    return `
+      <button
+        type="button"
+        data-page="${pageNumber}"
+        class="min-w-9 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition ${
+          isActive
+            ? "border-sky-600 bg-sky-600 text-white"
+            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        }"
+        ${isActive ? "aria-current=\"page\"" : ""}
+      >
+        ${pageNumber}
+      </button>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <button
+      type="button"
+      data-page-action="prev"
+      class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      ${prevDisabled ? "disabled" : ""}
+    >
+      Trước
+    </button>
+    ${pageButtons}
+    <button
+      type="button"
+      data-page-action="next"
+      class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      ${nextDisabled ? "disabled" : ""}
+    >
+      Sau
+    </button>
+  `;
+
+  container.querySelector("[data-page-action='prev']")?.addEventListener("click", () => {
+    if (page > 1) onPageChange(page - 1);
+  });
+
+  container.querySelector("[data-page-action='next']")?.addEventListener("click", () => {
+    if (page < totalPages) onPageChange(page + 1);
+  });
+
+  container.querySelectorAll("[data-page]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextPage = Number(button.getAttribute("data-page"));
+      if (nextPage !== page) onPageChange(nextPage);
+    });
+  });
+}
+
 export function renderAdminTable(container, products, { onEdit, onDelete }) {
   if (!container) return;
 
