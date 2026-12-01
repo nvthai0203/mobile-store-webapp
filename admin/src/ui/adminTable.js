@@ -1,7 +1,7 @@
 import { PLACEHOLDER_IMG } from "../config/api.js";
 import { formatVnd } from "../utils/format.js";
 
-function resolveImg(img) {
+export function resolveImg(img) {
   if (!img) return PLACEHOLDER_IMG;
   if (/^https?:\/\//i.test(img)) return img;
   return PLACEHOLDER_IMG;
@@ -13,6 +13,47 @@ function escapeHtml(value) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+export function updateImagePreview(url) {
+  const wrap = document.getElementById("img-preview-wrap");
+  const preview = document.getElementById("img-preview");
+  const hint = document.getElementById("img-preview-hint");
+  if (!wrap || !preview) return;
+
+  const value = String(url || "").trim();
+
+  if (!value) {
+    wrap.classList.add("hidden");
+    hint?.classList.add("hidden");
+    preview.onerror = null;
+    preview.onload = null;
+    preview.removeAttribute("src");
+    return;
+  }
+
+  wrap.classList.remove("hidden");
+  hint?.classList.add("hidden");
+
+  if (!/^https?:\/\//i.test(value)) {
+    preview.onerror = null;
+    preview.onload = null;
+    preview.src = PLACEHOLDER_IMG;
+    hint?.classList.remove("hidden");
+    return;
+  }
+
+  let usedFallback = false;
+  preview.onerror = () => {
+    if (usedFallback) return;
+    usedFallback = true;
+    preview.src = PLACEHOLDER_IMG;
+    hint?.classList.remove("hidden");
+  };
+  preview.onload = () => {
+    if (!usedFallback) hint?.classList.add("hidden");
+  };
+  preview.src = value;
 }
 
 export function searchProducts(products, keyword) {
@@ -131,19 +172,45 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
   });
 }
 
-export function renderAdminTable(container, products, { onEdit, onDelete }) {
+export function renderAdminTable(
+  container,
+  products,
+  { onEdit, onDelete, emptyMessage, onClearFilters }
+) {
   if (!container) return;
 
   if (!products.length) {
+    const message = emptyMessage || "Không có sản phẩm nào.";
+    const clearButton = onClearFilters
+      ? `
+          <div class="mt-3">
+            <button
+              type="button"
+              data-clear-filters
+              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Xóa bộ lọc
+            </button>
+          </div>
+        `
+      : "";
+
     container.innerHTML = `
       <tr>
         <td colspan="6" class="px-3 py-10 text-center text-slate-500">
-          Không có sản phẩm nào.
+          <p>${escapeHtml(message)}</p>
+          ${clearButton}
         </td>
       </tr>
     `;
+
+    container
+      .querySelector("[data-clear-filters]")
+      ?.addEventListener("click", () => onClearFilters());
     return;
   }
+
+  const placeholderAttr = escapeHtml(PLACEHOLDER_IMG);
 
   container.innerHTML = products
     .map(
@@ -154,6 +221,7 @@ export function renderAdminTable(container, products, { onEdit, onDelete }) {
             src="${resolveImg(product.img)}"
             alt=""
             class="product-thumb h-12 w-12 rounded"
+            onerror="this.onerror=null;this.src='${placeholderAttr}'"
           />
         </td>
         <td class="px-3 py-3">
@@ -239,6 +307,8 @@ export function fillProductForm(form, product) {
     if (!input) return;
     input.value = product ? (product[field] ?? "") : "";
   });
+
+  updateImagePreview(product?.img || "");
 }
 
 export function readProductForm(form) {
