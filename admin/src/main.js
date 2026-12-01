@@ -7,10 +7,13 @@ import {
 import { validateProductForm } from "./utils/validate.js";
 import { renderHeader } from "./ui/layout.js";
 import {
+  PAGE_SIZE,
   clearFormErrors,
   fillProductForm,
+  paginateProducts,
   readProductForm,
   renderAdminTable,
+  renderPagination,
   searchProducts,
   showFormErrors,
   sortProducts,
@@ -18,6 +21,7 @@ import {
 
 /** @type {import('./models/Product.js').Product[]} */
 let allProducts = [];
+let currentPage = 1;
 
 function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
@@ -52,13 +56,20 @@ function closeModal() {
   modal.classList.remove("flex");
 }
 
-function refreshTable() {
+function getFilteredProducts() {
   const keyword = document.getElementById("search-input")?.value || "";
   const sortMode = document.getElementById("sort-select")?.value || "default";
   let list = searchProducts(allProducts, keyword);
   list = sortProducts(list, sortMode);
+  return list;
+}
 
-  renderAdminTable(document.getElementById("admin-table-body"), list, {
+function refreshTable() {
+  const list = getFilteredProducts();
+  const pagination = paginateProducts(list, currentPage, PAGE_SIZE);
+  currentPage = pagination.page;
+
+  renderAdminTable(document.getElementById("admin-table-body"), pagination.items, {
     onEdit: (product) => openModal("edit", product),
     onDelete: async (id) => {
       if (!confirm("Bạn có chắc muốn xóa sản phẩm này?")) return;
@@ -76,13 +87,32 @@ function refreshTable() {
     },
   });
 
-  setStatus(`Hiển thị ${list.length} / ${allProducts.length} sản phẩm`);
+  renderPagination(
+    document.getElementById("admin-pagination"),
+    { page: pagination.page, totalPages: pagination.totalPages },
+    {
+      onPageChange: (page) => {
+        currentPage = page;
+        refreshTable();
+      },
+    }
+  );
+
+  if (pagination.total === 0) {
+    setStatus(`Hiển thị 0 / ${allProducts.length} sản phẩm`);
+    return;
+  }
+
+  setStatus(
+    `Hiển thị ${pagination.start}–${pagination.end} / ${pagination.total} sản phẩm (trang ${pagination.page}/${pagination.totalPages})`
+  );
 }
 
 async function loadProducts() {
   setStatus("Đang tải danh sách...");
   try {
     allProducts = await getProducts();
+    currentPage = 1;
     refreshTable();
   } catch (error) {
     console.error(error);
@@ -91,6 +121,11 @@ async function loadProducts() {
       onEdit: () => {},
       onDelete: () => {},
     });
+    renderPagination(
+      document.getElementById("admin-pagination"),
+      { page: 1, totalPages: 1 },
+      { onPageChange: () => {} }
+    );
   }
 }
 
@@ -110,12 +145,14 @@ function bindEvents() {
     if (event.target === getModal()) closeModal();
   });
 
-  document
-    .getElementById("search-input")
-    ?.addEventListener("input", () => refreshTable());
-  document
-    .getElementById("sort-select")
-    ?.addEventListener("change", () => refreshTable());
+  document.getElementById("search-input")?.addEventListener("input", () => {
+    currentPage = 1;
+    refreshTable();
+  });
+  document.getElementById("sort-select")?.addEventListener("change", () => {
+    currentPage = 1;
+    refreshTable();
+  });
 
   document
     .getElementById("product-form")
@@ -151,6 +188,7 @@ function bindEvents() {
         } else {
           const created = await createProduct(payload);
           allProducts = [created, ...allProducts];
+          currentPage = 1;
           setStatus("Đã thêm sản phẩm mới.");
         }
         closeModal();
