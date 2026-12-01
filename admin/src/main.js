@@ -10,6 +10,7 @@ import {
   PAGE_SIZE,
   clearFormErrors,
   fillProductForm,
+  filterProductsByType,
   paginateProducts,
   readProductForm,
   renderAdminTable,
@@ -116,8 +117,10 @@ async function confirmDelete() {
 
 function getFilteredProducts() {
   const keyword = document.getElementById("search-input")?.value || "";
+  const typeFilter = document.getElementById("type-filter")?.value || "all";
   const sortMode = document.getElementById("sort-select")?.value || "default";
   let list = searchProducts(allProducts, keyword);
+  list = filterProductsByType(list, typeFilter);
   list = sortProducts(list, sortMode);
   return list;
 }
@@ -207,6 +210,10 @@ function bindEvents() {
   });
 
   document.getElementById("search-input")?.addEventListener("input", () => {
+    currentPage = 1;
+    refreshTable();
+  });
+  document.getElementById("type-filter")?.addEventListener("change", () => {
     currentPage = 1;
     refreshTable();
   });

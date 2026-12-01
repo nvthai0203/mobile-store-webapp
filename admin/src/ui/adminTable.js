@@ -27,6 +27,16 @@ export function searchProducts(products, keyword) {
   );
 }
 
+export function filterProductsByType(products, typeFilter) {
+  const type = String(typeFilter || "all")
+    .trim()
+    .toLowerCase();
+  if (!type || type === "all") return products;
+  return products.filter(
+    (product) => String(product.type || "").toLowerCase() === type
+  );
+}
+
 export function sortProducts(products, sortMode) {
   const list = [...products];
   if (sortMode === "price-asc") {
