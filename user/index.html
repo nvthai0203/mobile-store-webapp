@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mobile Store — Mua hàng</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/axios@1.22.0/dist/axios.min.js"
+      integrity="sha384-fwqZ41RyKyKqHok2nJs3RlvbhfnG5NBrBq4PIf4CYkgMCyu/EVjQbXg2tvBcrEt2"
+      crossorigin="anonymous"
+    ></script>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body class="min-h-screen bg-slate-100 text-slate-900">
@@ -85,6 +89,135 @@
         </div>
       </section>
     </main>
+
+    <div
+      id="user-toast"
+      role="status"
+      aria-live="polite"
+      class="hidden"
+    ></div>
+
+    <div
+      id="checkout-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-title"
+    >
+      <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="checkout-title" class="text-lg font-bold">
+            Thông tin đặt hàng
+          </h2>
+          <button
+            type="button"
+            data-checkout-close
+            class="rounded p-1 text-slate-500 hover:bg-slate-100"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form id="checkout-form" class="space-y-4" novalidate>
+          <div>
+            <label
+              for="checkout-name"
+              class="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Họ tên
+            </label>
+            <input
+              id="checkout-name"
+              name="customerName"
+              type="text"
+              autocomplete="name"
+              aria-describedby="checkout-name-error"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            />
+            <p
+              id="checkout-name-error"
+              data-error-for="customerName"
+              class="mt-1 hidden text-xs text-rose-600"
+            ></p>
+          </div>
+
+          <div>
+            <label
+              for="checkout-phone"
+              class="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Số điện thoại
+            </label>
+            <input
+              id="checkout-phone"
+              name="phone"
+              type="tel"
+              inputmode="numeric"
+              autocomplete="tel"
+              placeholder="VD: 0912345678"
+              aria-describedby="checkout-phone-error"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            />
+            <p
+              id="checkout-phone-error"
+              data-error-for="phone"
+              class="mt-1 hidden text-xs text-rose-600"
+            ></p>
+          </div>
+
+          <div>
+            <label
+              for="checkout-address"
+              class="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Địa chỉ giao hàng
+            </label>
+            <textarea
+              id="checkout-address"
+              name="address"
+              rows="2"
+              autocomplete="street-address"
+              aria-describedby="checkout-address-error"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"
+            ></textarea>
+            <p
+              id="checkout-address-error"
+              data-error-for="address"
+              class="mt-1 hidden text-xs text-rose-600"
+            ></p>
+          </div>
+
+          <div class="rounded-lg bg-slate-50 p-3 text-sm">
+            <p>
+              Số lượng:
+              <span id="checkout-quantity" class="font-medium">0</span>
+              sản phẩm
+            </p>
+            <p class="mt-1 text-base font-semibold">
+              Tổng tiền:
+              <span id="checkout-total" class="text-sky-700">0 ₫</span>
+            </p>
+          </div>
+
+          <div class="flex justify-end gap-3">
+            <button
+              type="button"
+              data-checkout-close
+              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+            >
+              Đặt hàng
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <script type="module" src="./src/main.js"></script>
   </body>

@@ -1,5 +1,5 @@
-import { BASE_URL } from "../config/api.js";
-import { Product } from "../models/Product.js";
+import { BASE_URL } from "../../../shared/config/api.js";
+import { Product } from "../../../shared/models/Product.js";
 
 export async function getProducts() {
   const { data } = await axios.get(BASE_URL);

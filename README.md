@@ -2,36 +2,55 @@
 
 Website bán điện thoại (static) với trang khách (`user/`) và trang quản trị (`admin/`), dùng MockAPI, Tailwind CDN và Axios CDN.
 
+## Cách chạy
+
+Dự án dùng ES module nên **không mở trực tiếp file `index.html`** (`file://` sẽ bị chặn import). Hãy chạy một static server tại **thư mục gốc** (để `user/` và `admin/` import được `shared/`), ví dụ:
+
+```bash
+npx serve .
+# hoặc
+python -m http.server 5500
+```
+
+Sau đó mở `http://localhost:<port>/`. Có thể dùng extension Live Server của VS Code (mở từ thư mục gốc).
+
 ## Cấu trúc
 
 ```text
 mobile-store-webapp/
 ├── index.html                     # Trang điều hướng → user/ hoặc admin/
 ├── README.md
-├── requirement.md
+├── .editorconfig                  # Quy ước định dạng code
 ├── .gitignore
+│
+├── shared/                        # Code dùng chung cho user/ và admin/
+│   ├── config/
+│   │   └── api.js                 # BASE_URL MockAPI + ảnh placeholder
+│   ├── models/
+│   │   └── Product.js             # Product.fromApi(), toPayload()
+│   └── utils/
+│       ├── escapeHtml.js          # Escape HTML chống XSS
+│       └── format.js              # formatVnd() – format tiền VND
 │
 ├── user/                          # Trang bán hàng (khách)
 │   ├── index.html                 # Tailwind CDN + Axios CDN
 │   └── src/
 │       ├── style.css
 │       ├── main.js                # Entry storefront
-│       ├── config/
-│       │   └── api.js             # BASE_URL MockAPI
+│       ├── checkout/
+│       │   └── checkout.js        # Modal thanh toán + validate thông tin khách
 │       ├── models/
-│       │   ├── Product.js
 │       │   └── CartItem.js
 │       ├── services/
 │       │   ├── productService.js  # GET danh sách
 │       │   └── cartStorage.js     # localStorage giỏ hàng
 │       ├── store/
-│       │   └── cart.js            # Logic giỏ hàng
-│       ├── utils/
-│       │   └── format.js          # Format tiền VND
+│       │   └── cart.js            # Logic giỏ hàng + đồng bộ giá với API
 │       └── ui/
 │           ├── layout.js
 │           ├── productList.js     # List + filter type
-│           └── cartView.js        # renderCart, +/-, xóa, thanh toán
+│           ├── cartView.js        # renderCart, +/-, xóa
+│           └── toast.js           # Thông báo ngắn
 │
 └── admin/                         # Trang quản trị
     ├── index.html                 # Tailwind CDN + Axios CDN
@@ -42,17 +61,13 @@ mobile-store-webapp/
     └── src/
         ├── style.css
         ├── main.js                # Entry admin
-        ├── config/
-        │   └── api.js
-        ├── models/
-        │   └── Product.js
         ├── services/
         │   └── productService.js  # CRUD Axios
         ├── utils/
-        │   ├── format.js
         │   └── validate.js        # Validation form
         └── ui/
             ├── layout.js
+            ├── modalFocus.js      # Giữ focus trong modal (a11y)
             └── adminTable.js      # Bảng + form + search/sort
 ```
 
@@ -66,10 +81,17 @@ mobile-store-webapp/
 
 ## API
 
-- Base: `https://6afc40c6892984c4494b3637.mockapi.io/api/Product`
+- Base: `https://6afc40c6892984c4494b3637.mockapi.io/api/Product` (khai báo trong [`shared/config/api.js`](shared/config/api.js))
 - Schema: xem [`admin/docs/product.schema.md`](admin/docs/product.schema.md)
+
+## Quy ước
+
+- Dữ liệu từ API/localStorage khi chèn vào `innerHTML` **phải** qua `escapeHtml()` (kể cả thuộc tính như `src`, `data-*`), vì MockAPI cho phép bất kỳ ai ghi dữ liệu.
+- Hiển thị tiền dùng `formatVnd()` trong `shared/utils/format.js`.
+- Định dạng code theo `.editorconfig`: `user/src` thụt lề 4 dấu cách, phần còn lại 2 dấu cách.
 
 ## Lưu ý
 
 - Ảnh MockAPI mặc định có thể không phải URL hợp lệ → UI dùng ảnh placeholder khi cần.
 - Form admin yêu cầu `img` là URL `http`/`https` hợp lệ.
+- Tailwind Play CDN được cố định phiên bản `3.4.17` (CDN này không hỗ trợ CORS nên không dùng được `integrity`). Axios cố định `1.22.0` kèm `integrity` (SRI) — khi nâng phiên bản cần cập nhật lại mã `integrity`. Play CDN chỉ phù hợp cho demo/học tập, không dùng cho production.
