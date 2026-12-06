@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
@@ -12,9 +12,13 @@
     <div id="app-header"></div>
 
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div
+        class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+      >
         <div>
-          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Sản phẩm</h1>
+          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+            Sản phẩm
+          </h1>
           <p class="mt-1 text-sm text-slate-600">
             Lọc theo hãng và thêm vào giỏ hàng.
           </p>
@@ -38,8 +42,13 @@
         class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       ></div>
 
-      <section class="mt-12 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section
+        id="cart-section"
+        class="mt-12 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+      >
+        <div
+          class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
           <h2 class="text-xl font-bold">Giỏ hàng</h2>
           <button
             id="checkout-btn"
@@ -65,7 +74,9 @@
           </table>
         </div>
 
-        <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+        <div
+          class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4"
+        >
           <p id="cart-empty" class="text-sm text-slate-500">Giỏ hàng trống.</p>
           <p class="text-base font-semibold">
             Tổng tiền:
