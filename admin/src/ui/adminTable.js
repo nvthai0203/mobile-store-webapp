@@ -1,18 +1,11 @@
-import { PLACEHOLDER_IMG } from "../config/api.js";
-import { formatVnd } from "../utils/format.js";
+import { PLACEHOLDER_IMG } from "../../../shared/config/api.js";
+import { escapeHtml } from "../../../shared/utils/escapeHtml.js";
+import { formatVnd } from "../../../shared/utils/format.js";
 
 export function resolveImg(img) {
   if (!img) return PLACEHOLDER_IMG;
   if (/^https?:\/\//i.test(img)) return img;
   return PLACEHOLDER_IMG;
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 export function updateImagePreview(url) {
@@ -272,13 +265,14 @@ export function renderAdminTable(
   container.innerHTML = products
     .map((product) => {
       const id = String(product.id);
+      const safeId = escapeHtml(id);
       const checked = selected.has(id) ? "checked" : "";
       return `
       <tr>
         <td class="px-3 py-3">
           <input
             type="checkbox"
-            data-select-id="${id}"
+            data-select-id="${safeId}"
             class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
             ${checked}
             aria-label="Chọn sản phẩm ${escapeHtml(product.name || id)}"
@@ -286,7 +280,7 @@ export function renderAdminTable(
         </td>
         <td class="px-3 py-3">
           <img
-            src="${resolveImg(product.img)}"
+            src="${escapeHtml(resolveImg(product.img))}"
             alt=""
             class="product-thumb h-12 w-12 rounded"
             onerror="this.onerror=null;this.src='${placeholderAttr}'"
@@ -303,21 +297,21 @@ export function renderAdminTable(
           <div class="flex flex-wrap gap-2">
             <button
               type="button"
-              data-detail-id="${product.id}"
+              data-detail-id="${safeId}"
               class="rounded border border-sky-200 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50"
             >
               Chi tiết
             </button>
             <button
               type="button"
-              data-edit-id="${product.id}"
+              data-edit-id="${safeId}"
               class="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
             >
               Sửa
             </button>
             <button
               type="button"
-              data-delete-id="${product.id}"
+              data-delete-id="${safeId}"
               class="rounded border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
             >
               Xóa

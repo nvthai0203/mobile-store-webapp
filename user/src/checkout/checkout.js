@@ -1,85 +1,181 @@
 
-import { getCartItems, getTotalPrice } from "../store/cart.js";
+import {
+    clearCart,
+    getCartItems,
+    getTotalPrice,
+    getTotalQuantity
+} from "../store/cart.js";
+import { renderCart } from "../ui/cartView.js";
+import { showToast } from "../ui/toast.js";
+import { formatVnd } from "../../../shared/utils/format.js";
+
+// Số điện thoại Việt Nam: 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09
+const PHONE_REGEX = /^(03|05|07|08|09)\d{8}$/;
+
+const FOCUSABLE_SELECTOR =
+    "button:not([disabled]), input:not([disabled]), textarea:not([disabled])";
+
+let previouslyFocused = null;
+
+const getModal = () => document.getElementById("checkout-modal");
+
+const getForm = () => document.getElementById("checkout-form");
+
+// Đọc dữ liệu form; số điện thoại bỏ khoảng trắng, dấu chấm, gạch ngang
+const readCheckoutForm = (form) => {
+    return {
+        customerName: form.elements.namedItem("customerName").value.trim(),
+        phone: form.elements.namedItem("phone").value.replace(/[\s.-]/g, ""),
+        address: form.elements.namedItem("address").value.trim(),
+    };
+};
+
+const validateCheckout = ({ customerName, phone, address }) => {
+    const errors = {};
+
+    if (!customerName) {
+        errors.customerName = "Vui lòng nhập họ tên.";
+    }
+
+    if (!PHONE_REGEX.test(phone)) {
+        errors.phone =
+            "Số điện thoại gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.";
+    }
+
+    if (!address) {
+        errors.address = "Vui lòng nhập địa chỉ giao hàng.";
+    }
+
+    return errors;
+};
+
+const showErrors = (form, errors) => {
+    form.querySelectorAll("[data-error-for]").forEach((el) => {
+        const field = el.dataset.errorFor;
+        const message = errors[field] || "";
+        const input = form.elements.namedItem(field);
+
+        el.textContent = message;
+        el.classList.toggle("hidden", !message);
+
+        if (input) {
+            input.setAttribute("aria-invalid", message ? "true" : "false");
+        }
+    });
+};
+
+// Esc để đóng, Tab chỉ di chuyển trong modal
+const handleKeydown = (event) => {
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeCheckout();
+        return;
+    }
+
+    if (event.key !== "Tab") return;
+
+    const items = [...getModal().querySelectorAll(FOCUSABLE_SELECTOR)];
+
+    if (items.length === 0) return;
+
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+};
+
+const openCheckout = () => {
+    if (getCartItems().length === 0) {
+        showToast("Giỏ hàng đang trống!", "error");
+        return;
+    }
+
+    const modal = getModal();
+    const form = getForm();
+
+    showErrors(form, {});
+
+    document.getElementById("checkout-quantity").textContent =
+        getTotalQuantity();
+    document.getElementById("checkout-total").textContent =
+        formatVnd(getTotalPrice());
+
+    previouslyFocused = document.activeElement;
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    document.addEventListener("keydown", handleKeydown);
+
+    form.elements.namedItem("customerName").focus();
+};
+
+const closeCheckout = () => {
+    const modal = getModal();
+
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    document.removeEventListener("keydown", handleKeydown);
+
+    if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        previouslyFocused.focus();
+    }
+
+    previouslyFocused = null;
+};
 
 // Xử lý thanh toán
 export const setupCheckout = () => {
     const btnCheckout = document.getElementById("checkout-btn");
+    const modal = getModal();
+    const form = getForm();
 
-    if (!btnCheckout) return;
+    if (!btnCheckout || !modal || !form) return;
 
-    btnCheckout.addEventListener("click", () => {
+    btnCheckout.addEventListener("click", openCheckout);
 
-        // Lấy danh sách sản phẩm trong giỏ hàng
-        const cartItems = getCartItems();
+    modal.querySelectorAll("[data-checkout-close]").forEach((button) => {
+        button.addEventListener("click", closeCheckout);
+    });
 
-        // Kiểm tra giỏ hàng
-        if (cartItems.length === 0) {
-            alert("Giỏ hàng đang trống!");
+    // Bấm ra ngoài khung modal để đóng
+    modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+            closeCheckout();
+        }
+    });
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        const values = readCheckoutForm(form);
+        const errors = validateCheckout(values);
+
+        showErrors(form, errors);
+
+        const firstInvalidField = Object.keys(errors)[0];
+
+        if (firstInvalidField) {
+            form.elements.namedItem(firstInvalidField).focus();
             return;
         }
 
-        // Nhập thông tin khách hàng
-        const customerName = prompt("Nhập họ tên:");
-
-        if (!customerName || !customerName.trim()) {
-            alert("Vui lòng nhập họ tên!");
+        if (getCartItems().length === 0) {
+            closeCheckout();
+            showToast("Giỏ hàng đang trống!", "error");
             return;
         }
 
-        // Nhập và kiểm tra số điện thoại
-        const phoneRegex = /^(03|05|07|08|09)\d{8}$/;
+        clearCart();
+        renderCart();
+        form.reset();
+        closeCheckout();
 
-        let phone = "";
-
-        while (true) {
-            const inputPhone = prompt("Nhập số điện thoại:");
-
-            // Người dùng nhấn Cancel
-            if (inputPhone === null) {
-                return;
-            }
-
-            phone = inputPhone.trim();
-
-            if (phoneRegex.test(phone)) {
-                break;
-            }
-
-            alert("Số điện thoại không hợp lệ! Vui lòng nhập đủ 10 chữ số.");
-        }
-
-        // Nhập địa chỉ giao hàng
-        const address = prompt("Nhập địa chỉ giao hàng:");
-
-        if (!address || !address.trim()) {
-            alert("Vui lòng nhập địa chỉ!");
-            return;
-        }
-
-        // Tính tổng tiền
-        const totalPrice = getTotalPrice();
-
-        // Xác nhận đơn hàng
-        const confirmed = confirm(
-            `XÁC NHẬN ĐƠN HÀNG
-
-Khách hàng: ${customerName.trim()}
-Số điện thoại: ${phone}
-Địa chỉ: ${address.trim()}
-
-Tổng tiền: ${totalPrice.toLocaleString("vi-VN")} đ
-
-Bạn có chắc chắn đặt hàng không?`
-        );
-
-        if (confirmed) {
-            alert("Đặt hàng thành công!");
-
-            // Xóa giỏ hàng trong LocalStorage
-            localStorage.removeItem("PHONE_STORE_CART");
-
-            // Tải lại trang
-            location.reload();
-        }
+        showToast(`Đặt hàng thành công! Cảm ơn ${values.customerName}.`);
     });
 };

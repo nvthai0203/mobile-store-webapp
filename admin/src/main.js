@@ -7,7 +7,8 @@ import {
 import { validateProductForm } from "./utils/validate.js";
 import { renderHeader } from "./ui/layout.js";
 import { releaseFocus, trapFocus } from "./ui/modalFocus.js";
-import { formatVnd } from "./utils/format.js";
+import { formatVnd } from "../../shared/utils/format.js";
+import { Product } from "../../shared/models/Product.js";
 import {
   PAGE_SIZE,
   clearFormErrors,
@@ -25,20 +26,20 @@ import {
   updateImagePreview,
 } from "./ui/adminTable.js";
 
-/** @type {import('./models/Product.js').Product[]} */
+/** @type {Product[]} */
 let allProducts = [];
 let currentPage = 1;
 /** @type {Set<string>} */
 let selectedIds = new Set();
 /** @type {string[]} */
 let pendingDeleteIds = [];
-/** @type {import('./models/Product.js').Product | null} */
+/** @type {Product | null} */
 let pendingDetailProduct = null;
 let isDeleting = false;
 let isSaving = false;
 /** @type {number | null} */
 let toastTimer = null;
-/** @type {import('./models/Product.js').Product[]} */
+/** @type {Product[]} */
 let currentPageProducts = [];
 
 function setStatus(message, isError = false) {
@@ -525,16 +526,7 @@ function bindEvents() {
         return;
       }
 
-      const payload = {
-        name: values.name,
-        price: Number(values.price),
-        screen: values.screen,
-        backCamera: values.backCamera,
-        frontCamera: values.frontCamera,
-        img: values.img,
-        desc: values.desc,
-        type: values.type,
-      };
+      const payload = new Product(values).toPayload();
 
       isSaving = true;
       setSaveLoading(true);

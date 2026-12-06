@@ -1,6 +1,6 @@
 
 import { CartItem } from "../models/CartItem.js";
-import { saveCart, loadCart } from "../services/cartStorage.js";
+import { saveCart, loadCart, clearCartStorage } from "../services/cartStorage.js";
 
 let cartItems = loadCart();
 
@@ -20,8 +20,6 @@ export const addToCart = (product) => {
     }
 
     saveCart(cartItems);
-
-    console.log("Giỏ hàng:", cartItems);
 };
 
 export const increaseQuantity = (productId) => {
@@ -34,8 +32,6 @@ export const increaseQuantity = (productId) => {
     }
 
     saveCart(cartItems);
-
-    console.log("Giỏ hàng:", cartItems);
 };
 
 export const decreaseQuantity = (productId) => {
@@ -54,8 +50,6 @@ export const decreaseQuantity = (productId) => {
     }
 
     saveCart(cartItems);
-
-    console.log("Giỏ hàng:", cartItems);
 };
 
 export const removeFromCart = (productId) => {
@@ -64,8 +58,47 @@ export const removeFromCart = (productId) => {
     });
 
     saveCart(cartItems);
+};
 
-    console.log("Giỏ hàng:", cartItems);
+export const clearCart = () => {
+    cartItems = [];
+
+    clearCartStorage();
+};
+
+// Đồng bộ giỏ hàng với dữ liệu sản phẩm mới nhất từ API:
+// cập nhật tên/giá/ảnh và bỏ các sản phẩm không còn tồn tại
+export const syncCartWithProducts = (products) => {
+    const productMap = new Map(
+        products.map((product) => [String(product.id), product])
+    );
+    const removedNames = [];
+    let hasPriceChange = false;
+
+    cartItems = cartItems.filter((item) => {
+        const product = productMap.get(String(item.id));
+
+        if (!product) {
+            removedNames.push(item.name);
+            return false;
+        }
+
+        const latestPrice = Number(product.price) || 0;
+
+        if (latestPrice !== Number(item.price)) {
+            hasPriceChange = true;
+        }
+
+        item.name = product.name;
+        item.price = latestPrice;
+        item.img = product.img;
+
+        return true;
+    });
+
+    saveCart(cartItems);
+
+    return { removedNames, hasPriceChange };
 };
 
 export const getCartItems = () => {
