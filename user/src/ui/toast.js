@@ -2,7 +2,7 @@
 const TOAST_STYLES = {
     success: "bg-emerald-600",
     error: "bg-rose-600",
-    info: "bg-sky-600",
+    info: "bg-blue-600",
 };
 
 let toastTimer = null;

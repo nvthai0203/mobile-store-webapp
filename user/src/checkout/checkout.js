@@ -7,20 +7,24 @@ import {
 } from "../store/cart.js";
 import { renderCart } from "../ui/cartView.js";
 import { closeCartDrawer } from "../ui/cartDrawer.js";
+import { createFocusTrap } from "../ui/focusTrap.js";
 import { showToast } from "../ui/toast.js";
+import { escapeHtml } from "../../../shared/utils/escapeHtml.js";
 import { formatVnd } from "../../../shared/utils/format.js";
 
 // Số điện thoại Việt Nam: 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09
 const PHONE_REGEX = /^(03|05|07|08|09)\d{8}$/;
 
-const FOCUSABLE_SELECTOR =
-    "button:not([disabled]), input:not([disabled]), textarea:not([disabled])";
+const FORM_TITLE = "Thông tin đặt hàng";
+const SUCCESS_TITLE = "Đặt hàng thành công";
 
-let previouslyFocused = null;
+let focusTrap = null;
 
 const getModal = () => document.getElementById("checkout-modal");
 
 const getForm = () => document.getElementById("checkout-form");
+
+const getSuccessView = () => document.getElementById("checkout-success");
 
 // Đọc dữ liệu form; số điện thoại bỏ khoảng trắng, dấu chấm, gạch ngang
 const readCheckoutForm = (form) => {
@@ -65,30 +69,37 @@ const showErrors = (form, errors) => {
     });
 };
 
-// Esc để đóng, Tab chỉ di chuyển trong modal
-const handleKeydown = (event) => {
-    if (event.key === "Escape") {
-        event.preventDefault();
-        closeCheckout();
-        return;
-    }
+// Chuyển giữa màn hình nhập thông tin và màn hình xác nhận đơn hàng
+const showView = (view) => {
+    const isSuccess = view === "success";
 
-    if (event.key !== "Tab") return;
+    getForm().classList.toggle("hidden", isSuccess);
+    getSuccessView().classList.toggle("hidden", !isSuccess);
+    document.getElementById("checkout-title").textContent =
+        isSuccess ? SUCCESS_TITLE : FORM_TITLE;
+};
 
-    const items = [...getModal().querySelectorAll(FOCUSABLE_SELECTOR)];
+const createOrderId = () => `DH${Date.now().toString(36).toUpperCase()}`;
 
-    if (items.length === 0) return;
+const renderOrderSummary = ({ customerName, phone, address }, items, totalPrice) => {
+    document.getElementById("success-name").textContent = customerName;
+    document.getElementById("success-order-id").textContent = createOrderId();
+    document.getElementById("success-customer").textContent = customerName;
+    document.getElementById("success-phone").textContent = phone;
+    document.getElementById("success-address").textContent = address;
+    document.getElementById("success-total").textContent = formatVnd(totalPrice);
 
-    const first = items[0];
-    const last = items[items.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
+    document.getElementById("success-items").innerHTML = items.map((item) => `
+        <li class="flex items-start justify-between gap-3 py-2">
+            <span class="min-w-0 text-slate-700">
+                ${escapeHtml(item.name)}
+                <span class="whitespace-nowrap text-slate-500">× ${Number(item.quantity)}</span>
+            </span>
+            <span class="whitespace-nowrap font-medium text-slate-900">
+                ${formatVnd(item.price * item.quantity)}
+            </span>
+        </li>
+    `).join("");
 };
 
 const openCheckout = () => {
@@ -104,6 +115,7 @@ const openCheckout = () => {
     // để khi đóng modal thanh toán focus quay về đúng chỗ
     closeCartDrawer();
 
+    showView("form");
     showErrors(form, {});
 
     document.getElementById("checkout-quantity").textContent =
@@ -111,27 +123,23 @@ const openCheckout = () => {
     document.getElementById("checkout-total").textContent =
         formatVnd(getTotalPrice());
 
-    previouslyFocused = document.activeElement;
-
     modal.classList.remove("hidden");
     modal.classList.add("flex");
-    document.addEventListener("keydown", handleKeydown);
+    document.body.classList.add("overflow-hidden");
 
-    form.elements.namedItem("customerName").focus();
+    focusTrap.activate(form.elements.namedItem("customerName"));
 };
 
 const closeCheckout = () => {
     const modal = getModal();
 
+    if (modal.classList.contains("hidden")) return;
+
     modal.classList.add("hidden");
     modal.classList.remove("flex");
-    document.removeEventListener("keydown", handleKeydown);
+    document.body.classList.remove("overflow-hidden");
 
-    if (previouslyFocused && typeof previouslyFocused.focus === "function") {
-        previouslyFocused.focus();
-    }
-
-    previouslyFocused = null;
+    focusTrap.deactivate({ fallbackFocus: document.getElementById("btn-cart") });
 };
 
 // Xử lý thanh toán
@@ -141,6 +149,8 @@ export const setupCheckout = () => {
     const form = getForm();
 
     if (!btnCheckout || !modal || !form) return;
+
+    focusTrap = createFocusTrap(modal, { onEscape: closeCheckout });
 
     btnCheckout.addEventListener("click", openCheckout);
 
@@ -170,17 +180,21 @@ export const setupCheckout = () => {
             return;
         }
 
-        if (getCartItems().length === 0) {
+        const items = getCartItems().map((item) => ({ ...item }));
+
+        if (items.length === 0) {
             closeCheckout();
             showToast("Giỏ hàng đang trống!", "error");
             return;
         }
 
+        renderOrderSummary(values, items, getTotalPrice());
+
         clearCart();
         renderCart();
         form.reset();
-        closeCheckout();
 
-        showToast(`Đặt hàng thành công! Cảm ơn ${values.customerName}.`);
+        showView("success");
+        modal.querySelector("[data-success-focus]").focus();
     });
 };
