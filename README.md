@@ -2,17 +2,11 @@
 
 Website bán điện thoại (static) với trang khách (`user/`) và trang quản trị (`admin/`), dùng MockAPI, Tailwind CDN và Axios CDN.
 
-## Cách chạy
+## Link
 
-Dự án dùng ES module nên **không mở trực tiếp file `index.html`** (`file://` sẽ bị chặn import). Hãy chạy một static server tại **thư mục gốc** (để `user/` và `admin/` import được `shared/`), ví dụ:
-
-```bash
-npx serve .
-# hoặc
-python -m http.server 5500
-```
-
-Sau đó mở `http://localhost:<port>/`. Có thể dùng extension Live Server của VS Code (mở từ thư mục gốc).
+- Link nộp source: https://github.com/nvthai0203/mobile-store-webapp
+- Link deploy: https://mobile-store-webapp.vercel.app/index.html
+- Link youtube: https://youtu.be/pSgXX6XIZyI
 
 ## Cấu trúc
 
