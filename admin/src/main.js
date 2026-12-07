@@ -4,13 +4,15 @@ import {
   getProducts,
   updateProduct,
 } from "./services/productService.js";
-import { validateProductForm } from "./utils/validate.js";
+import { findDuplicateName, isSameName, validateProductForm } from "./utils/validate.js";
 import { renderHeader } from "./ui/layout.js";
 import { releaseFocus, trapFocus } from "./ui/modalFocus.js";
 import { formatVnd } from "../../shared/utils/format.js";
 import { Product } from "../../shared/models/Product.js";
 import {
+  FORM_FIELDS,
   PAGE_SIZE,
+  clearFieldError,
   clearFormErrors,
   fillProductForm,
   filterProductsByType,
@@ -26,6 +28,11 @@ import {
   updateImagePreview,
 } from "./ui/adminTable.js";
 
+const TOAST_DURATION = { success: 2500, info: 3000, error: 6000 };
+const TOAST_COLORS = { success: "bg-blue-600", info: "bg-slate-700", error: "bg-rose-600" };
+// Số tên tối đa liệt kê trong hộp xác nhận xóa
+const DELETE_LIST_LIMIT = 10;
+
 /** @type {Product[]} */
 let allProducts = [];
 let currentPage = 1;
@@ -37,18 +44,23 @@ let pendingDeleteIds = [];
 let pendingDetailProduct = null;
 let isDeleting = false;
 let isSaving = false;
+let isLoading = false;
 /** @type {number | null} */
 let toastTimer = null;
 /** @type {Product[]} */
 let currentPageProducts = [];
+// Dữ liệu form lúc mới mở, để biết người dùng đã sửa gì chưa
+let formSnapshot = "";
+// Tên trùng mà người dùng đã được cảnh báo; bấm "Lưu" lần nữa với tên này thì vẫn lưu
+let acknowledgedDuplicateName = null;
+// Dòng cần tô sáng ở lần vẽ bảng kế tiếp (vừa thêm / sửa)
+let highlightId = null;
 
 function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
   if (!el) return;
   el.textContent = message;
-  el.className = isError
-    ? "mb-3 text-sm text-rose-600"
-    : "mb-3 text-sm text-slate-500";
+  el.className = isError ? "text-sm text-rose-600" : "text-sm text-slate-500";
 }
 
 function showToast(message, type = "success") {
@@ -61,20 +73,40 @@ function showToast(message, type = "success") {
   }
 
   toast.textContent = message;
-  toast.className =
-    type === "error"
-      ? "fixed right-4 top-4 z-[60] max-w-sm rounded-lg bg-rose-600 px-4 py-3 text-sm font-medium text-white shadow-lg"
-      : "fixed right-4 top-4 z-[60] max-w-sm rounded-lg bg-sky-600 px-4 py-3 text-sm font-medium text-white shadow-lg";
+  toast.className = `fixed right-4 top-4 z-[60] max-w-sm rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg ${TOAST_COLORS[type] || TOAST_COLORS.success}`;
   toast.classList.remove("hidden");
 
   toastTimer = window.setTimeout(() => {
     toast.classList.add("hidden");
     toastTimer = null;
-  }, 2500);
+  }, TOAST_DURATION[type] || TOAST_DURATION.success);
+}
+
+// Diễn giải lỗi từ Axios thành thông báo dễ hiểu
+function describeApiError(error, fallback) {
+  const status = error?.response?.status;
+  if (status === 404) {
+    return "Sản phẩm không còn tồn tại (có thể đã bị xóa ở nơi khác).";
+  }
+  if (status === 429) {
+    return "MockAPI đang giới hạn số lượt gọi. Vui lòng thử lại sau vài giây.";
+  }
+  if (!error?.response) {
+    return "Không kết nối được tới MockAPI. Kiểm tra mạng rồi thử lại.";
+  }
+  return `${fallback} (mã lỗi ${status}).`;
+}
+
+function isNotFound(error) {
+  return error?.response?.status === 404;
 }
 
 function getModal() {
   return document.getElementById("product-modal");
+}
+
+function getForm() {
+  return document.getElementById("product-form");
 }
 
 function getDeleteModal() {
@@ -139,6 +171,8 @@ function editFromDetail() {
   openModal("edit", product);
 }
 
+// ---- Modal thêm / sửa sản phẩm ----
+
 function setSaveLoading(loading) {
   const saveBtn = document.getElementById("save-product-btn");
   const cancelBtn = document.getElementById("cancel-modal-btn");
@@ -151,10 +185,40 @@ function setSaveLoading(loading) {
   if (closeBtn) closeBtn.disabled = loading;
 }
 
+function takeFormSnapshot(form) {
+  return JSON.stringify(readProductForm(form));
+}
+
+function isFormDirty() {
+  const form = getForm();
+  return Boolean(form) && takeFormSnapshot(form) !== formSnapshot;
+}
+
+function setDuplicateWarning(message) {
+  const el = document.getElementById("name-duplicate");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle("hidden", !message);
+}
+
+function isDiscardConfirmVisible() {
+  return !document.getElementById("discard-confirm")?.classList.contains("hidden");
+}
+
+function showDiscardConfirm() {
+  document.getElementById("discard-confirm")?.classList.remove("hidden");
+  document.getElementById("keep-editing-btn")?.focus();
+}
+
+function hideDiscardConfirm({ refocus = true } = {}) {
+  document.getElementById("discard-confirm")?.classList.add("hidden");
+  if (refocus) getForm()?.elements.namedItem("name")?.focus();
+}
+
 function openModal(mode, product = null) {
   const modal = getModal();
   const title = document.getElementById("modal-title");
-  const form = document.getElementById("product-form");
+  const form = getForm();
   if (!modal || !form) return;
 
   isSaving = false;
@@ -162,10 +226,16 @@ function openModal(mode, product = null) {
   title.textContent = mode === "edit" ? "Cập nhật sản phẩm" : "Thêm sản phẩm";
   fillProductForm(form, product);
   clearFormErrors(form);
+  setDuplicateWarning("");
+  hideDiscardConfirm({ refocus: false });
+  acknowledgedDuplicateName = null;
+  formSnapshot = takeFormSnapshot(form);
+
   modal.classList.remove("hidden");
   modal.classList.add("flex");
   trapFocus(modal, {
-    onEscape: () => closeModal(),
+    // Esc khi đang hỏi "Bỏ thay đổi?" nghĩa là quay lại sửa tiếp
+    onEscape: () => (isDiscardConfirmVisible() ? hideDiscardConfirm() : requestCloseModal()),
   });
 }
 
@@ -175,19 +245,115 @@ function closeModal() {
   if (!modal) return;
   setSaveLoading(false);
   updateImagePreview("");
+  hideDiscardConfirm({ refocus: false });
+  setDuplicateWarning("");
+  acknowledgedDuplicateName = null;
+  formSnapshot = "";
   modal.classList.add("hidden");
   modal.classList.remove("flex");
   releaseFocus();
 }
 
+// Đóng form: nếu có thay đổi chưa lưu thì hỏi lại trước
+function requestCloseModal() {
+  if (isSaving) return;
+  if (isFormDirty()) {
+    showDiscardConfirm();
+    return;
+  }
+  closeModal();
+}
+
+// Tìm trang chứa sản phẩm và tô sáng dòng đó; trả về false nếu sản phẩm đang bị bộ lọc ẩn
+function revealProduct(id) {
+  const index = getFilteredProducts().findIndex((item) => String(item.id) === String(id));
+  if (index < 0) return false;
+  currentPage = Math.floor(index / PAGE_SIZE) + 1;
+  highlightId = String(id);
+  return true;
+}
+
+async function handleSubmit(event) {
+  event.preventDefault();
+  if (isSaving) return;
+
+  const form = event.currentTarget;
+  const values = readProductForm(form);
+  const { valid, errors } = validateProductForm(values);
+
+  if (!valid) {
+    showFormErrors(form, errors)?.focus();
+    return;
+  }
+
+  // Sửa nhưng không thay đổi gì thì không cần gọi API
+  if (values.id && !isFormDirty()) {
+    closeModal();
+    showToast("Không có thay đổi nào để lưu.", "info");
+    return;
+  }
+
+  // Trùng tên: cảnh báo một lần, bấm "Lưu" lần nữa thì vẫn lưu
+  const duplicate = findDuplicateName(allProducts, values.name, values.id);
+  if (duplicate && !isSameName(acknowledgedDuplicateName, values.name)) {
+    acknowledgedDuplicateName = values.name;
+    setDuplicateWarning(
+      `Đã có sản phẩm tên "${duplicate.name}". Bấm "Lưu" lần nữa nếu vẫn muốn lưu.`
+    );
+    return;
+  }
+
+  const payload = new Product(values).toPayload();
+
+  isSaving = true;
+  setSaveLoading(true);
+
+  try {
+    let toastMessage;
+    if (values.id) {
+      const updated = await updateProduct(values.id, payload);
+      allProducts = allProducts.map((item) =>
+        String(item.id) === String(values.id) ? updated : item
+      );
+      toastMessage = "Đã cập nhật sản phẩm.";
+      if (!revealProduct(updated.id)) toastMessage += " (Đang bị ẩn bởi bộ lọc hiện tại.)";
+    } else {
+      const created = await createProduct(payload);
+      // Thêm vào cuối, giống thứ tự MockAPI trả về khi tải lại trang
+      allProducts = [...allProducts, created];
+      toastMessage = "Đã thêm sản phẩm mới.";
+      if (!revealProduct(created.id)) toastMessage += " (Đang bị ẩn bởi bộ lọc hiện tại.)";
+    }
+    isSaving = false;
+    setSaveLoading(false);
+    closeModal();
+    refreshTable();
+    showToast(toastMessage, "success");
+  } catch (error) {
+    console.error(error);
+    isSaving = false;
+    setSaveLoading(false);
+
+    // Sản phẩm đã bị xóa ở nơi khác: bỏ khỏi bảng và đóng form
+    if (values.id && isNotFound(error)) {
+      allProducts = allProducts.filter((item) => String(item.id) !== String(values.id));
+      closeModal();
+      refreshTable();
+    }
+
+    showToast(describeApiError(error, "Lưu sản phẩm thất bại"), "error");
+  }
+}
+
+// ---- Chọn nhiều & xóa ----
+
 function setDeleteConfirmLoading(loading) {
   const confirmBtn = document.getElementById("confirm-delete-btn");
-  const bulkBtn = document.getElementById("bulk-delete-btn");
   if (confirmBtn) {
     confirmBtn.disabled = loading;
     confirmBtn.textContent = loading ? "Đang xóa..." : "Xóa";
   }
-  if (bulkBtn) bulkBtn.disabled = loading || selectedIds.size === 0;
+  updateBulkToolbar();
 }
 
 function updateBulkToolbar() {
@@ -195,13 +361,18 @@ function updateBulkToolbar() {
   const countEl = document.getElementById("bulk-selected-count");
   const bulkBtn = document.getElementById("bulk-delete-btn");
   const count = selectedIds.size;
+  const onThisPage = currentPageProducts.filter((item) => selectedIds.has(String(item.id))).length;
+  const elsewhere = count - onThisPage;
 
   if (toolbar) {
     toolbar.classList.toggle("hidden", count === 0);
     toolbar.classList.toggle("flex", count > 0);
   }
   if (countEl) {
-    countEl.textContent = `Đã chọn ${count} sản phẩm`;
+    countEl.textContent =
+      elsewhere > 0
+        ? `Đã chọn ${count} sản phẩm (${elsewhere} ở trang khác)`
+        : `Đã chọn ${count} sản phẩm`;
   }
   if (bulkBtn) {
     bulkBtn.disabled = isDeleting || count === 0;
@@ -211,6 +382,11 @@ function updateBulkToolbar() {
 function pruneSelectedIds() {
   const existing = new Set(allProducts.map((item) => String(item.id)));
   selectedIds = new Set([...selectedIds].filter((id) => existing.has(id)));
+}
+
+function clearSelection() {
+  selectedIds.clear();
+  refreshTable();
 }
 
 function toggleSelect(id, checked) {
@@ -235,6 +411,32 @@ function toggleSelectPage(checked) {
   refreshTable();
 }
 
+function renderDeleteList(products) {
+  const listEl = document.getElementById("delete-confirm-list");
+  if (!listEl) return;
+
+  listEl.replaceChildren();
+  if (products.length < 2) {
+    listEl.classList.add("hidden");
+    return;
+  }
+
+  products.slice(0, DELETE_LIST_LIMIT).forEach((product) => {
+    const li = document.createElement("li");
+    li.textContent = product.name || `#${product.id}`;
+    listEl.append(li);
+  });
+
+  if (products.length > DELETE_LIST_LIMIT) {
+    const more = document.createElement("li");
+    more.className = "list-none italic text-slate-500";
+    more.textContent = `… và ${products.length - DELETE_LIST_LIMIT} sản phẩm khác`;
+    listEl.append(more);
+  }
+
+  listEl.classList.remove("hidden");
+}
+
 function openDeleteConfirm(ids) {
   const modal = getDeleteModal();
   const message = document.getElementById("delete-confirm-message");
@@ -249,19 +451,21 @@ function openDeleteConfirm(ids) {
   isDeleting = false;
   setDeleteConfirmLoading(false);
 
+  const products = list.map(
+    (id) => allProducts.find((item) => String(item.id) === id) || { id, name: "" }
+  );
+
   if (message) {
     if (list.length === 1) {
-      const product = allProducts.find(
-        (item) => String(item.id) === String(list[0])
-      );
-      const productName = product?.name?.trim();
+      const productName = products[0].name?.trim();
       message.textContent = productName
         ? `Bạn có chắc muốn xóa sản phẩm "${productName}"?`
         : "Bạn có chắc muốn xóa sản phẩm này?";
     } else {
-      message.textContent = `Bạn có chắc muốn xóa ${list.length} sản phẩm đã chọn?`;
+      message.textContent = `Bạn có chắc muốn xóa ${list.length} sản phẩm sau?`;
     }
   }
+  renderDeleteList(products);
 
   modal.classList.remove("hidden");
   modal.classList.add("flex");
@@ -289,16 +493,22 @@ async function confirmDelete() {
   setDeleteConfirmLoading(true);
 
   const deletedIds = [];
-  let failCount = 0;
+  let firstError = null;
   for (const id of ids) {
     try {
       await deleteProduct(id);
       deletedIds.push(id);
     } catch (error) {
-      failCount += 1;
       console.error(error);
+      // 404: sản phẩm đã không còn trên MockAPI, coi như đã xóa
+      if (isNotFound(error)) {
+        deletedIds.push(id);
+      } else {
+        firstError ??= error;
+      }
     }
   }
+  const failCount = ids.length - deletedIds.length;
 
   if (deletedIds.length) {
     const deletedSet = new Set(deletedIds.map(String));
@@ -322,14 +532,16 @@ async function confirmDelete() {
       "success"
     );
   } else if (deletedIds.length === 0) {
-    showToast("Xóa thất bại. Thử lại sau.", "error");
+    showToast(describeApiError(firstError, "Xóa thất bại"), "error");
   } else {
     showToast(
-      `Đã xóa ${deletedIds.length} sản phẩm, ${failCount} thất bại.`,
+      `Đã xóa ${deletedIds.length} sản phẩm, ${failCount} thất bại. ${describeApiError(firstError, "Lỗi")}`,
       "error"
     );
   }
 }
+
+// ---- Bảng, bộ lọc & tải dữ liệu ----
 
 function hasActiveFilters() {
   const keyword = document.getElementById("search-input")?.value?.trim() || "";
@@ -359,6 +571,13 @@ function getFilteredProducts() {
   return list;
 }
 
+// Đổi từ khóa / loại có thể ẩn sản phẩm đã chọn, nên bỏ chọn hết để tránh xóa nhầm
+function onFilterChange() {
+  selectedIds.clear();
+  currentPage = 1;
+  refreshTable();
+}
+
 function refreshTable() {
   pruneSelectedIds();
   const list = getFilteredProducts();
@@ -377,9 +596,13 @@ function refreshTable() {
       pagination.total === 0 && filtersActive
         ? "Không có sản phẩm khớp bộ lọc hiện tại."
         : "Không có sản phẩm nào.",
-    onClearFilters:
-      pagination.total === 0 && filtersActive ? clearFilters : undefined,
+    emptyAction:
+      pagination.total === 0 && filtersActive
+        ? { label: "Xóa bộ lọc", onClick: clearFilters }
+        : undefined,
+    highlightId,
   });
+  highlightId = null;
 
   syncSelectAllCheckbox(
     document.getElementById("select-all-page"),
@@ -409,27 +632,37 @@ function refreshTable() {
   );
 }
 
-async function loadProducts() {
+async function loadProducts({ keepPage = false } = {}) {
+  if (isLoading) return;
+  isLoading = true;
+
+  const reloadBtn = document.getElementById("reload-btn");
+  if (reloadBtn) reloadBtn.disabled = true;
   setStatus("Đang tải danh sách...");
+
   try {
     allProducts = await getProducts();
-    currentPage = 1;
+    if (!keepPage) currentPage = 1;
     refreshTable();
   } catch (error) {
     console.error(error);
-    setStatus("Không tải được dữ liệu từ MockAPI.", true);
-    showToast("Không tải được dữ liệu từ MockAPI.", "error");
+    const message = describeApiError(error, "Không tải được dữ liệu từ MockAPI");
+    setStatus(message, true);
     renderAdminTable(document.getElementById("admin-table-body"), [], {
       onEdit: () => {},
       onDelete: () => {},
       onDetail: () => {},
-      emptyMessage: "Không tải được dữ liệu từ MockAPI.",
+      emptyMessage: message,
+      emptyAction: { label: "Thử lại", onClick: () => loadProducts({ keepPage }) },
     });
     renderPagination(
       document.getElementById("admin-pagination"),
       { page: 1, totalPages: 1 },
       { onPageChange: () => {} }
     );
+  } finally {
+    isLoading = false;
+    if (reloadBtn) reloadBtn.disabled = false;
   }
 }
 
@@ -440,13 +673,19 @@ function bindEvents() {
 
   document
     .getElementById("close-modal-btn")
-    ?.addEventListener("click", closeModal);
+    ?.addEventListener("click", requestCloseModal);
   document
     .getElementById("cancel-modal-btn")
+    ?.addEventListener("click", requestCloseModal);
+  document
+    .getElementById("keep-editing-btn")
+    ?.addEventListener("click", () => hideDiscardConfirm());
+  document
+    .getElementById("discard-changes-btn")
     ?.addEventListener("click", closeModal);
 
   getModal()?.addEventListener("click", (event) => {
-    if (event.target === getModal()) closeModal();
+    if (event.target === getModal()) requestCloseModal();
   });
 
   document
@@ -469,6 +708,9 @@ function bindEvents() {
     if (!selectedIds.size || isDeleting) return;
     openDeleteConfirm([...selectedIds]);
   });
+  document
+    .getElementById("clear-selection-btn")
+    ?.addEventListener("click", clearSelection);
 
   document
     .getElementById("select-all-page")
@@ -490,18 +732,16 @@ function bindEvents() {
     if (event.target === getDetailModal()) closeDetailModal();
   });
 
-  document.getElementById("search-input")?.addEventListener("input", () => {
-    currentPage = 1;
-    refreshTable();
-  });
-  document.getElementById("type-filter")?.addEventListener("change", () => {
-    currentPage = 1;
-    refreshTable();
-  });
+  document.getElementById("search-input")?.addEventListener("input", onFilterChange);
+  document.getElementById("type-filter")?.addEventListener("change", onFilterChange);
   document.getElementById("sort-select")?.addEventListener("change", () => {
     currentPage = 1;
     refreshTable();
   });
+
+  document
+    .getElementById("reload-btn")
+    ?.addEventListener("click", () => loadProducts({ keepPage: true }));
 
   const imgInput = document.getElementById("img");
   imgInput?.addEventListener("input", () => {
@@ -511,50 +751,18 @@ function bindEvents() {
     updateImagePreview(imgInput.value);
   });
 
-  document
-    .getElementById("product-form")
-    ?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (isSaving) return;
-
-      const form = event.currentTarget;
-      const values = readProductForm(form);
-      const { valid, errors } = validateProductForm(values);
-
-      if (!valid) {
-        showFormErrors(form, errors);
-        return;
-      }
-
-      const payload = new Product(values).toPayload();
-
-      isSaving = true;
-      setSaveLoading(true);
-
-      try {
-        if (values.id) {
-          const updated = await updateProduct(values.id, payload);
-          allProducts = allProducts.map((item) =>
-            String(item.id) === String(values.id) ? updated : item
-          );
-          showToast("Đã cập nhật sản phẩm.", "success");
-        } else {
-          const created = await createProduct(payload);
-          allProducts = [created, ...allProducts];
-          currentPage = 1;
-          showToast("Đã thêm sản phẩm mới.", "success");
-        }
-        isSaving = false;
-        setSaveLoading(false);
-        closeModal();
-        refreshTable();
-      } catch (error) {
-        console.error(error);
-        isSaving = false;
-        setSaveLoading(false);
-        showToast("Lưu sản phẩm thất bại.", "error");
-      }
-    });
+  const form = getForm();
+  // Ẩn lỗi của ô ngay khi người dùng sửa lại ô đó
+  form?.addEventListener("input", (event) => {
+    const field = event.target?.name;
+    if (!FORM_FIELDS.includes(field)) return;
+    clearFieldError(form, field);
+    if (field === "name") {
+      setDuplicateWarning("");
+      acknowledgedDuplicateName = null;
+    }
+  });
+  form?.addEventListener("submit", handleSubmit);
 }
 
 function init() {

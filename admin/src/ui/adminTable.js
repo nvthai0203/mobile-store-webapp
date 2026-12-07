@@ -1,6 +1,21 @@
 import { PLACEHOLDER_IMG } from "../../../shared/config/api.js";
 import { escapeHtml } from "../../../shared/utils/escapeHtml.js";
 import { formatVnd } from "../../../shared/utils/format.js";
+import { normalizeText } from "../../../shared/utils/text.js";
+
+// Thứ tự các ô trong form, dùng để đưa focus tới ô lỗi đầu tiên
+export const FORM_FIELDS = [
+  "name",
+  "price",
+  "type",
+  "img",
+  "screen",
+  "backCamera",
+  "frontCamera",
+  "desc",
+];
+
+const HIGHLIGHT_DURATION = 2500;
 
 export function resolveImg(img) {
   if (!img) return PLACEHOLDER_IMG;
@@ -49,15 +64,15 @@ export function updateImagePreview(url) {
   preview.src = value;
 }
 
+// Tìm theo tên hoặc mô tả, không phân biệt hoa thường và dấu ("dien thoai" khớp "Điện thoại")
 export function searchProducts(products, keyword) {
-  const q = String(keyword || "")
-    .trim()
-    .toLowerCase();
+  const q = normalizeText(keyword);
   if (!q) return products;
   return products.filter((product) => {
-    const name = String(product.name || "").toLowerCase();
-    const desc = String(product.desc || "").toLowerCase();
-    return name.includes(q) || desc.includes(q);
+    return (
+      normalizeText(product.name).includes(q) ||
+      normalizeText(product.desc).includes(q)
+    );
   });
 }
 
@@ -165,7 +180,7 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
           data-page="${pageNumber}"
           class="min-w-9 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition ${
             isActive
-              ? "border-sky-600 bg-sky-600 text-white"
+              ? "border-blue-600 bg-blue-600 text-white"
               : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           }"
           ${isActive ? "aria-current=\"page\"" : ""}
@@ -222,7 +237,8 @@ export function renderAdminTable(
     selectedIds,
     onToggleSelect,
     emptyMessage,
-    onClearFilters,
+    emptyAction,
+    highlightId,
   }
 ) {
   if (!container) return;
@@ -231,15 +247,15 @@ export function renderAdminTable(
 
   if (!products.length) {
     const message = emptyMessage || "Không có sản phẩm nào.";
-    const clearButton = onClearFilters
+    const actionButton = emptyAction
       ? `
           <div class="mt-3">
             <button
               type="button"
-              data-clear-filters
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              data-empty-action
+              class="h-9 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
-              Xóa bộ lọc
+              ${escapeHtml(emptyAction.label)}
             </button>
           </div>
         `
@@ -249,33 +265,37 @@ export function renderAdminTable(
       <tr>
         <td colspan="7" class="px-3 py-10 text-center text-slate-500">
           <p>${escapeHtml(message)}</p>
-          ${clearButton}
+          ${actionButton}
         </td>
       </tr>
     `;
 
     container
-      .querySelector("[data-clear-filters]")
-      ?.addEventListener("click", () => onClearFilters());
+      .querySelector("[data-empty-action]")
+      ?.addEventListener("click", () => emptyAction.onClick());
     return;
   }
 
   const placeholderAttr = escapeHtml(PLACEHOLDER_IMG);
+  const actionButtonClass =
+    "h-9 rounded-lg border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 
   container.innerHTML = products
     .map((product) => {
       const id = String(product.id);
       const safeId = escapeHtml(id);
+      const safeName = escapeHtml(product.name || id);
       const checked = selected.has(id) ? "checked" : "";
+      const isHighlighted = highlightId != null && String(highlightId) === id;
       return `
-      <tr>
+      <tr data-row-id="${safeId}" class="transition-colors duration-1000 ${isHighlighted ? "bg-emerald-50" : ""}">
         <td class="px-3 py-3">
           <input
             type="checkbox"
             data-select-id="${safeId}"
-            class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
             ${checked}
-            aria-label="Chọn sản phẩm ${escapeHtml(product.name || id)}"
+            aria-label="Chọn sản phẩm ${safeName}"
           />
         </td>
         <td class="px-3 py-3">
@@ -298,21 +318,24 @@ export function renderAdminTable(
             <button
               type="button"
               data-detail-id="${safeId}"
-              class="rounded border border-sky-200 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50"
+              aria-label="Xem chi tiết ${safeName}"
+              class="${actionButtonClass} border-blue-200 text-blue-700 hover:bg-blue-50"
             >
               Chi tiết
             </button>
             <button
               type="button"
               data-edit-id="${safeId}"
-              class="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+              aria-label="Sửa ${safeName}"
+              class="${actionButtonClass} border-slate-300 hover:bg-slate-50"
             >
               Sửa
             </button>
             <button
               type="button"
               data-delete-id="${safeId}"
-              class="rounded border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+              aria-label="Xóa ${safeName}"
+              class="${actionButtonClass} border-rose-200 text-rose-600 hover:bg-rose-50"
             >
               Xóa
             </button>
@@ -322,6 +345,17 @@ export function renderAdminTable(
     `;
     })
     .join("");
+
+  // Dòng vừa thêm / sửa được tô nền xanh nhạt rồi nhạt dần
+  if (highlightId != null) {
+    const row = container.querySelector(
+      `[data-row-id="${CSS.escape(String(highlightId))}"]`
+    );
+    if (row) {
+      row.scrollIntoView({ block: "nearest" });
+      window.setTimeout(() => row.classList.remove("bg-emerald-50"), HIGHLIGHT_DURATION);
+    }
+  }
 
   container.querySelectorAll("[data-select-id]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
@@ -374,9 +408,20 @@ export function clearFormErrors(form) {
   form.querySelectorAll("[data-error-for]").forEach((el) => {
     el.textContent = "";
     el.classList.add("hidden");
+    form.elements.namedItem(el.dataset.errorFor)?.removeAttribute("aria-invalid");
   });
 }
 
+// Xóa lỗi của một ô ngay khi người dùng sửa lại ô đó
+export function clearFieldError(form, field) {
+  const el = form.querySelector(`[data-error-for="${field}"]`);
+  if (!el || el.classList.contains("hidden")) return;
+  el.textContent = "";
+  el.classList.add("hidden");
+  form.elements.namedItem(field)?.removeAttribute("aria-invalid");
+}
+
+// Hiện lỗi, gắn aria-invalid / aria-describedby cho từng ô và trả về ô lỗi đầu tiên
 export function showFormErrors(form, errors) {
   clearFormErrors(form);
   Object.entries(errors).forEach(([field, message]) => {
@@ -384,7 +429,11 @@ export function showFormErrors(form, errors) {
     if (!el) return;
     el.textContent = message;
     el.classList.remove("hidden");
+    form.elements.namedItem(field)?.setAttribute("aria-invalid", "true");
   });
+
+  const firstField = FORM_FIELDS.find((field) => errors[field]);
+  return firstField ? form.elements.namedItem(firstField) : null;
 }
 
 export function fillProductForm(form, product) {
@@ -414,7 +463,7 @@ export function fillProductForm(form, product) {
 export function readProductForm(form) {
   return {
     id: document.getElementById("product-id")?.value || "",
-    name: form.elements.namedItem("name")?.value?.trim() || "",
+    name: (form.elements.namedItem("name")?.value || "").trim().replace(/\s+/g, " "),
     price: form.elements.namedItem("price")?.value || "",
     screen: form.elements.namedItem("screen")?.value?.trim() || "",
     backCamera: form.elements.namedItem("backCamera")?.value?.trim() || "",
