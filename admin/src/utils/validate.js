@@ -38,7 +38,7 @@ export function validateProductForm(values) {
   if (!errors.type) {
     const type = String(values.type).toLowerCase();
     if (type !== "samsung" && type !== "iphone") {
-      errors.type = "Type phải là samsung hoặc iphone.";
+      errors.type = "Hãng phải là Samsung hoặc iPhone.";
     }
   }
 

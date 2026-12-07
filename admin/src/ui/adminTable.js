@@ -227,6 +227,42 @@ export function renderPagination(container, { page, totalPages }, { onPageChange
   });
 }
 
+const BRAND_LABELS = { samsung: "Samsung", iphone: "iPhone" };
+
+export function brandLabel(type) {
+  const key = String(type || "").trim().toLowerCase();
+  return BRAND_LABELS[key] || String(type || "");
+}
+
+const ROW_CLASS =
+  "grid grid-cols-[2.5rem_3rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-3 transition-colors duration-700 md:table-row md:p-0";
+const CELL_CLASS = "md:table-cell md:px-3 md:py-2 md:align-middle";
+
+export function setRowSelected(container, id, isSelected) {
+  const row = container?.querySelector(`[data-row-id="${CSS.escape(String(id))}"]`);
+  if (!row || row.classList.contains("bg-emerald-50")) return;
+  row.classList.toggle("bg-blue-50", isSelected);
+}
+
+export function renderAdminTableSkeleton(container, rows = 5) {
+  if (!container) return;
+  const bar = "rounded bg-slate-200 animate-pulse motion-reduce:animate-none";
+  container.innerHTML = Array.from({ length: rows }, () => `
+      <tr class="${ROW_CLASS}" aria-hidden="true">
+        <td class="${CELL_CLASS} row-span-3"><div class="mx-auto mt-1 h-4 w-4 ${bar}"></div></td>
+        <td class="${CELL_CLASS} row-span-3"><div class="h-12 w-12 ${bar}"></div></td>
+        <td class="${CELL_CLASS}">
+          <div class="h-4 w-3/4 max-w-56 ${bar}"></div>
+          <div class="mt-2 h-3 w-1/2 max-w-40 ${bar}"></div>
+        </td>
+        <td class="${CELL_CLASS} col-start-3 md:col-auto"><div class="h-4 w-24 ${bar} md:ml-auto"></div></td>
+        <td class="${CELL_CLASS} col-start-3 md:col-auto"><div class="h-4 w-16 ${bar}"></div></td>
+        <td class="hidden md:table-cell md:px-3 md:py-2"><div class="h-4 w-20 ${bar}"></div></td>
+        <td class="hidden md:table-cell md:px-3 md:py-2"><div class="h-9 w-44 ${bar}"></div></td>
+      </tr>
+    `).join("");
+}
+
 export function renderAdminTable(
   container,
   products,
@@ -253,7 +289,7 @@ export function renderAdminTable(
             <button
               type="button"
               data-empty-action
-              class="h-9 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
               ${escapeHtml(emptyAction.label)}
             </button>
@@ -262,8 +298,8 @@ export function renderAdminTable(
       : "";
 
     container.innerHTML = `
-      <tr>
-        <td colspan="7" class="px-3 py-10 text-center text-slate-500">
+      <tr class="block md:table-row">
+        <td colspan="7" class="block px-3 py-10 text-center text-slate-600 md:table-cell">
           <p>${escapeHtml(message)}</p>
           ${actionButton}
         </td>
@@ -278,27 +314,31 @@ export function renderAdminTable(
 
   const placeholderAttr = escapeHtml(PLACEHOLDER_IMG);
   const actionButtonClass =
-    "h-9 rounded-lg border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+    "h-11 whitespace-nowrap rounded-lg border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 md:h-9";
 
   container.innerHTML = products
     .map((product) => {
       const id = String(product.id);
       const safeId = escapeHtml(id);
       const safeName = escapeHtml(product.name || id);
-      const checked = selected.has(id) ? "checked" : "";
+      const isSelected = selected.has(id);
       const isHighlighted = highlightId != null && String(highlightId) === id;
+      const rowBg = isHighlighted ? "bg-emerald-50" : isSelected ? "bg-blue-50" : "";
+      const screen = escapeHtml(product.screen || "");
       return `
-      <tr data-row-id="${safeId}" class="transition-colors duration-1000 ${isHighlighted ? "bg-emerald-50" : ""}">
-        <td class="px-3 py-3">
-          <input
-            type="checkbox"
-            data-select-id="${safeId}"
-            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-            ${checked}
-            aria-label="Chọn sản phẩm ${safeName}"
-          />
+      <tr data-row-id="${safeId}" class="${ROW_CLASS} ${rowBg}">
+        <td class="${CELL_CLASS} row-span-3">
+          <label class="-mt-2 flex h-10 w-10 cursor-pointer items-center justify-center md:-m-2">
+            <input
+              type="checkbox"
+              data-select-id="${safeId}"
+              class="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              ${isSelected ? "checked" : ""}
+              aria-label="Chọn sản phẩm ${safeName}"
+            />
+          </label>
         </td>
-        <td class="px-3 py-3">
+        <td class="${CELL_CLASS} row-span-3">
           <img
             src="${escapeHtml(resolveImg(product.img))}"
             alt=""
@@ -306,15 +346,18 @@ export function renderAdminTable(
             onerror="this.onerror=null;this.src='${placeholderAttr}'"
           />
         </td>
-        <td class="px-3 py-3">
-          <p class="font-medium">${escapeHtml(product.name)}</p>
+        <td class="${CELL_CLASS} min-w-0">
+          <p class="line-clamp-2 font-medium">${escapeHtml(product.name)}</p>
           <p class="mt-0.5 line-clamp-1 text-xs text-slate-500">${escapeHtml(product.desc || "")}</p>
         </td>
-        <td class="px-3 py-3 whitespace-nowrap">${formatVnd(product.price)}</td>
-        <td class="px-3 py-3 uppercase text-xs font-medium text-slate-600">${escapeHtml(product.type || "")}</td>
-        <td class="px-3 py-3 text-slate-600">${escapeHtml(product.screen || "")}</td>
-        <td class="px-3 py-3">
-          <div class="flex flex-wrap gap-2">
+        <td class="${CELL_CLASS} col-start-3 whitespace-nowrap font-semibold tabular-nums md:col-auto md:text-right md:font-normal">${formatVnd(product.price)}</td>
+        <td class="${CELL_CLASS} col-start-3 text-xs text-slate-600 md:col-auto md:whitespace-nowrap">
+          <span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">${escapeHtml(brandLabel(product.type))}</span>
+          ${screen ? `<span class="ml-1 md:hidden">· ${screen}</span>` : ""}
+        </td>
+        <td class="hidden text-slate-600 md:table-cell md:px-3 md:py-2 md:align-middle">${screen}</td>
+        <td class="${CELL_CLASS} col-span-3 mt-2 md:mt-0">
+          <div class="grid grid-cols-3 gap-2 md:flex md:flex-nowrap">
             <button
               type="button"
               data-detail-id="${safeId}"
@@ -327,7 +370,7 @@ export function renderAdminTable(
               type="button"
               data-edit-id="${safeId}"
               aria-label="Sửa ${safeName}"
-              class="${actionButtonClass} border-slate-300 hover:bg-slate-50"
+              class="${actionButtonClass} border-slate-300 bg-white hover:bg-slate-50"
             >
               Sửa
             </button>
@@ -335,7 +378,7 @@ export function renderAdminTable(
               type="button"
               data-delete-id="${safeId}"
               aria-label="Xóa ${safeName}"
-              class="${actionButtonClass} border-rose-200 text-rose-600 hover:bg-rose-50"
+              class="${actionButtonClass} border-rose-200 bg-white text-rose-600 hover:bg-rose-50"
             >
               Xóa
             </button>
@@ -346,14 +389,16 @@ export function renderAdminTable(
     })
     .join("");
 
-  // Dòng vừa thêm / sửa được tô nền xanh nhạt rồi nhạt dần
+  // Dòng vừa thêm / sửa được tô nền xanh lá nhạt rồi trở về màu nền bình thường (hoặc màu "đang chọn")
   if (highlightId != null) {
-    const row = container.querySelector(
-      `[data-row-id="${CSS.escape(String(highlightId))}"]`
-    );
+    const highlightKey = String(highlightId);
+    const row = container.querySelector(`[data-row-id="${CSS.escape(highlightKey)}"]`);
     if (row) {
       row.scrollIntoView({ block: "nearest" });
-      window.setTimeout(() => row.classList.remove("bg-emerald-50"), HIGHLIGHT_DURATION);
+      window.setTimeout(() => {
+        row.classList.remove("bg-emerald-50");
+        row.classList.toggle("bg-blue-50", selected.has(highlightKey));
+      }, HIGHLIGHT_DURATION);
     }
   }
 

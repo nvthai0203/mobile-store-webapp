@@ -12,6 +12,7 @@ import { Product } from "../../shared/models/Product.js";
 import {
   FORM_FIELDS,
   PAGE_SIZE,
+  brandLabel,
   clearFieldError,
   clearFormErrors,
   fillProductForm,
@@ -19,9 +20,11 @@ import {
   paginateProducts,
   readProductForm,
   renderAdminTable,
+  renderAdminTableSkeleton,
   renderPagination,
   resolveImg,
   searchProducts,
+  setRowSelected,
   showFormErrors,
   sortProducts,
   syncSelectAllCheckbox,
@@ -60,7 +63,7 @@ function setStatus(message, isError = false) {
   const el = document.getElementById("admin-status");
   if (!el) return;
   el.textContent = message;
-  el.className = isError ? "text-sm text-rose-600" : "text-sm text-slate-500";
+  el.className = isError ? "text-sm text-rose-600" : "text-sm text-slate-600";
 }
 
 function showToast(message, type = "success") {
@@ -141,7 +144,7 @@ function openDetailModal(product) {
 
   setDetailText("detail-name", product.name);
   setDetailText("detail-price", formatVnd(product.price));
-  setDetailText("detail-type", product.type);
+  setDetailText("detail-type", brandLabel(product.type));
   setDetailText("detail-screen", product.screen);
   setDetailText("detail-backCamera", product.backCamera);
   setDetailText("detail-frontCamera", product.frontCamera);
@@ -194,6 +197,16 @@ function isFormDirty() {
   return Boolean(form) && takeFormSnapshot(form) !== formSnapshot;
 }
 
+// Hiện giá đã định dạng dưới ô nhập để dễ soát số 0 (VD: "= 25.990.000 ₫")
+function updatePricePreview(value) {
+  const el = document.getElementById("price-preview");
+  if (!el) return;
+  const price = Number(value);
+  const show = String(value ?? "").trim() !== "" && Number.isFinite(price) && price > 0;
+  el.textContent = show ? `= ${formatVnd(price)}` : "";
+  el.classList.toggle("hidden", !show);
+}
+
 function setDuplicateWarning(message) {
   const el = document.getElementById("name-duplicate");
   if (!el) return;
@@ -225,6 +238,7 @@ function openModal(mode, product = null) {
   setSaveLoading(false);
   title.textContent = mode === "edit" ? "Cập nhật sản phẩm" : "Thêm sản phẩm";
   fillProductForm(form, product);
+  updatePricePreview(product?.price);
   clearFormErrors(form);
   setDuplicateWarning("");
   hideDiscardConfirm({ refocus: false });
@@ -368,6 +382,8 @@ function updateBulkToolbar() {
     toolbar.classList.toggle("hidden", count === 0);
     toolbar.classList.toggle("flex", count > 0);
   }
+  // Chừa chỗ ở cuối trang để thanh nổi không che phân trang
+  document.getElementById("admin-main")?.classList.toggle("pb-32", count > 0);
   if (countEl) {
     countEl.textContent =
       elsewhere > 0
@@ -393,6 +409,7 @@ function toggleSelect(id, checked) {
   const key = String(id);
   if (checked) selectedIds.add(key);
   else selectedIds.delete(key);
+  setRowSelected(document.getElementById("admin-table-body"), key, checked);
   updateBulkToolbar();
   syncSelectAllCheckbox(
     document.getElementById("select-all-page"),
@@ -571,6 +588,35 @@ function getFilteredProducts() {
   return list;
 }
 
+const SORT_ICONS = { ascending: "↑", descending: "↓", none: "↕" };
+
+// Bấm tiêu đề cột: tăng dần → giảm dần → mặc định
+function cycleSortByColumn(key) {
+  const sortSelect = document.getElementById("sort-select");
+  if (!sortSelect) return;
+  const current = sortSelect.value;
+  sortSelect.value =
+    current === `${key}-asc` ? `${key}-desc` : current === `${key}-desc` ? "default" : `${key}-asc`;
+  currentPage = 1;
+  refreshTable();
+}
+
+function syncSortHeaders() {
+  const sortMode = document.getElementById("sort-select")?.value || "default";
+  document.querySelectorAll("[data-sort-th]").forEach((th) => {
+    const key = th.getAttribute("data-sort-th");
+    const state =
+      sortMode === `${key}-asc` ? "ascending" : sortMode === `${key}-desc` ? "descending" : "none";
+    th.setAttribute("aria-sort", state);
+    const icon = th.querySelector("[data-sort-icon]");
+    if (icon) {
+      icon.textContent = SORT_ICONS[state];
+      icon.classList.toggle("text-blue-600", state !== "none");
+      icon.classList.toggle("text-slate-400", state === "none");
+    }
+  });
+}
+
 // Đổi từ khóa / loại có thể ẩn sản phẩm đã chọn, nên bỏ chọn hết để tránh xóa nhầm
 function onFilterChange() {
   selectedIds.clear();
@@ -585,6 +631,7 @@ function refreshTable() {
   currentPage = pagination.page;
   currentPageProducts = pagination.items;
   const filtersActive = hasActiveFilters();
+  syncSortHeaders();
 
   renderAdminTable(document.getElementById("admin-table-body"), pagination.items, {
     onEdit: (product) => openModal("edit", product),
@@ -639,6 +686,8 @@ async function loadProducts({ keepPage = false } = {}) {
   const reloadBtn = document.getElementById("reload-btn");
   if (reloadBtn) reloadBtn.disabled = true;
   setStatus("Đang tải danh sách...");
+  // Lần tải đầu (hoặc sau khi lỗi) chưa có dữ liệu nên hiện khung xương; tải lại thì giữ bảng cũ
+  if (!allProducts.length) renderAdminTableSkeleton(document.getElementById("admin-table-body"));
 
   try {
     allProducts = await getProducts();
@@ -738,6 +787,9 @@ function bindEvents() {
     currentPage = 1;
     refreshTable();
   });
+  document.querySelectorAll("[data-sort-key]").forEach((button) => {
+    button.addEventListener("click", () => cycleSortByColumn(button.getAttribute("data-sort-key")));
+  });
 
   document
     .getElementById("reload-btn")
@@ -757,6 +809,7 @@ function bindEvents() {
     const field = event.target?.name;
     if (!FORM_FIELDS.includes(field)) return;
     clearFieldError(form, field);
+    if (field === "price") updatePricePreview(event.target.value);
     if (field === "name") {
       setDuplicateWarning("");
       acknowledgedDuplicateName = null;
