@@ -39,7 +39,7 @@ mobile-store-webapp/
 │       ├── style.css
 │       ├── main.js                # Entry storefront
 │       ├── checkout/
-│       │   └── checkout.js        # Modal thanh toán + validate thông tin khách
+│       │   └── checkout.js        # Modal thanh toán + validate + màn hình xác nhận đơn
 │       ├── models/
 │       │   └── CartItem.js
 │       ├── services/
@@ -49,9 +49,13 @@ mobile-store-webapp/
 │       │   └── cart.js            # Logic giỏ hàng + đồng bộ giá với API
 │       └── ui/
 │           ├── layout.js
-│           ├── productList.js     # List + filter type + phản hồi khi thêm vào giỏ
+│           ├── productList.js     # Thẻ sản phẩm, mở chi tiết, trạng thái không có kết quả
+│           ├── productDetail.js   # Modal chi tiết sản phẩm (thông số, camera)
+│           ├── addToCart.js       # Thêm vào giỏ + phản hồi (nút, badge, toast)
 │           ├── cartView.js        # Danh sách trong giỏ: +/-, xóa, tổng tiền
 │           ├── cartDrawer.js      # Ngăn kéo giỏ hàng (mở/đóng, focus, Esc)
+│           ├── focusTrap.js       # Giữ focus trong modal/drawer, Esc để đóng
+│           ├── icons.js           # Icon SVG dùng chung
 │           └── toast.js           # Thông báo ngắn
 │
 └── admin/                         # Trang quản trị
@@ -91,6 +95,12 @@ mobile-store-webapp/
 - Dữ liệu từ API/localStorage khi chèn vào `innerHTML` **phải** qua `escapeHtml()` (kể cả thuộc tính như `src`, `data-*`), vì MockAPI cho phép bất kỳ ai ghi dữ liệu.
 - Hiển thị tiền dùng `formatVnd()` trong `shared/utils/format.js`.
 - Định dạng code theo `.editorconfig`: `user/src` thụt lề 4 dấu cách, phần còn lại 2 dấu cách.
+- Màu sắc trang khách (Tailwind), chỉ dùng các nhóm sau:
+  - `blue`: màu chính (header, nút chính, liên kết, viền focus).
+  - `emerald`: hành động mua và trạng thái thành công (Thanh toán, Đặt hàng, "✓ Đã thêm").
+  - `rose`: giá tiền, badge, lỗi, xóa.
+  - `slate`: chữ, nền và viền trung tính (không dùng `gray-*`).
+- Modal và drawer mới dùng `createFocusTrap()` (`user/src/ui/focusTrap.js`) để có Esc, giữ focus khi Tab và trả focus khi đóng.
 
 ## Lưu ý
 

@@ -1,38 +1,12 @@
 
-const FOCUSABLE_SELECTOR =
-    "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+import { createFocusTrap } from "./focusTrap.js";
+import { cartIcon } from "./icons.js";
 
-let previouslyFocused = null;
+let focusTrap = null;
 
 const getDrawer = () => document.getElementById("cart-drawer");
 
 export const isCartDrawerOpen = () => getDrawer()?.dataset.open === "true";
-
-// Esc để đóng, Tab chỉ di chuyển trong drawer
-const handleKeydown = (event) => {
-    if (event.key === "Escape") {
-        event.preventDefault();
-        closeCartDrawer();
-        return;
-    }
-
-    if (event.key !== "Tab") return;
-
-    const items = [...getDrawer().querySelectorAll(FOCUSABLE_SELECTOR)];
-
-    if (items.length === 0) return;
-
-    const first = items[0];
-    const last = items[items.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
-};
 
 const setExpanded = (expanded) => {
     document.getElementById("btn-cart")
@@ -44,15 +18,12 @@ export const openCartDrawer = () => {
 
     if (!drawer || isCartDrawerOpen()) return;
 
-    previouslyFocused = document.activeElement;
-
     drawer.inert = false;
     drawer.dataset.open = "true";
     document.body.classList.add("overflow-hidden");
-    document.addEventListener("keydown", handleKeydown);
     setExpanded(true);
 
-    drawer.querySelector("[data-cart-initial-focus]")?.focus();
+    focusTrap.activate(drawer.querySelector("[data-cart-initial-focus]"));
 };
 
 export const closeCartDrawer = () => {
@@ -63,20 +34,23 @@ export const closeCartDrawer = () => {
     drawer.dataset.open = "false";
     drawer.inert = true;
     document.body.classList.remove("overflow-hidden");
-    document.removeEventListener("keydown", handleKeydown);
     setExpanded(false);
 
-    const fallback = document.getElementById("btn-cart");
-    const target = previouslyFocused?.isConnected ? previouslyFocused : fallback;
-
-    target?.focus();
-    previouslyFocused = null;
+    focusTrap.deactivate({ fallbackFocus: document.getElementById("btn-cart") });
 };
 
 export const setupCartDrawer = () => {
     const drawer = getDrawer();
 
     if (!drawer) return;
+
+    focusTrap = createFocusTrap(drawer, { onEscape: closeCartDrawer });
+
+    const emptyIcon = drawer.querySelector("[data-cart-empty-icon]");
+
+    if (emptyIcon) {
+        emptyIcon.innerHTML = cartIcon("h-14 w-14");
+    }
 
     document.getElementById("btn-cart")
         ?.addEventListener("click", openCartDrawer);
