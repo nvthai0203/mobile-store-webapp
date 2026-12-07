@@ -1,3 +1,5 @@
+import { formatVnd } from "../../../shared/utils/format.js";
+
 const REQUIRED_FIELDS = [
   "name",
   "price",
@@ -8,6 +10,10 @@ const REQUIRED_FIELDS = [
   "desc",
   "type",
 ];
+
+// Giá điện thoại hợp lệ (VND, số nguyên)
+export const PRICE_MIN = 1000;
+export const PRICE_MAX = 500000000;
 
 export function validateProductForm(values) {
   const errors = {};
@@ -20,9 +26,12 @@ export function validateProductForm(values) {
   }
 
   if (!errors.price) {
-    const price = Number(values.price);
-    if (!Number.isFinite(price) || price <= 0) {
-      errors.price = "Giá phải là số lớn hơn 0.";
+    const raw = String(values.price).trim();
+    const price = Number(raw);
+    if (!/^\d+$/.test(raw)) {
+      errors.price = "Giá phải là số nguyên (VND, không có phần lẻ).";
+    } else if (price < PRICE_MIN || price > PRICE_MAX) {
+      errors.price = `Giá phải từ ${formatVnd(PRICE_MIN)} đến ${formatVnd(PRICE_MAX)}.`;
     }
   }
 
@@ -49,4 +58,28 @@ export function validateProductForm(values) {
     valid: Object.keys(errors).length === 0,
     errors,
   };
+}
+
+function normalizeName(name) {
+  return String(name ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+// Sản phẩm khác (không tính sản phẩm đang sửa) có cùng tên, không phân biệt hoa thường / khoảng trắng thừa
+export function findDuplicateName(products, name, currentId) {
+  const key = normalizeName(name);
+  if (!key) return null;
+  return (
+    products.find(
+      (product) =>
+        String(product.id) !== String(currentId) &&
+        normalizeName(product.name) === key
+    ) || null
+  );
+}
+
+export function isSameName(a, b) {
+  return normalizeName(a) === normalizeName(b);
 }

@@ -8,6 +8,7 @@ import { setupProductDetail } from "./ui/productDetail.js";
 import { setupCheckout } from "./checkout/checkout.js";
 import { syncCartWithProducts } from "./store/cart.js";
 import { showToast } from "./ui/toast.js";
+import { normalizeText } from "../../shared/utils/text.js";
 
 // Lưu toàn bộ danh sách sản phẩm
 let allProducts = [];
@@ -26,17 +27,6 @@ const setStatus = (message, isError = false) => {
     status.className = isError
         ? "mb-4 text-sm text-rose-600"
         : "mb-4 text-sm text-slate-500";
-};
-
-// Bỏ dấu tiếng Việt và viết thường để tìm "dien thoai" vẫn ra "Điện thoại"
-const normalizeText = (value) => {
-    return String(value || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/g, "d")
-        .replace(/Đ/g, "D")
-        .toLowerCase()
-        .trim();
 };
 
 const getKeyword = () => document.getElementById("search-input").value;

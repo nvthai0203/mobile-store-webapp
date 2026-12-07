@@ -31,7 +31,8 @@ mobile-store-webapp/
 │   └── utils/
 │       ├── escapeHtml.js          # Escape HTML chống XSS
 │       ├── format.js              # formatVnd() – format tiền VND
-│       └── image.js               # resolveImg() – URL ảnh hợp lệ hoặc placeholder
+│       ├── image.js               # resolveImg() – URL ảnh hợp lệ hoặc placeholder
+│       └── text.js                # normalizeText() – bỏ dấu để tìm kiếm
 │
 ├── user/                          # Trang bán hàng (khách)
 │   ├── index.html                 # Tailwind CDN + Axios CDN
@@ -95,7 +96,7 @@ mobile-store-webapp/
 - Dữ liệu từ API/localStorage khi chèn vào `innerHTML` **phải** qua `escapeHtml()` (kể cả thuộc tính như `src`, `data-*`), vì MockAPI cho phép bất kỳ ai ghi dữ liệu.
 - Hiển thị tiền dùng `formatVnd()` trong `shared/utils/format.js`.
 - Định dạng code theo `.editorconfig`: `user/src` thụt lề 4 dấu cách, phần còn lại 2 dấu cách.
-- Màu sắc trang khách (Tailwind), chỉ dùng các nhóm sau:
+- Màu sắc (Tailwind, dùng chung cho trang khách và trang admin), chỉ dùng các nhóm sau:
   - `blue`: màu chính (header, nút chính, liên kết, viền focus).
   - `emerald`: hành động mua và trạng thái thành công (Thanh toán, Đặt hàng, "✓ Đã thêm").
   - `rose`: giá tiền, badge, lỗi, xóa.
@@ -105,5 +106,6 @@ mobile-store-webapp/
 ## Lưu ý
 
 - Ảnh MockAPI mặc định có thể không phải URL hợp lệ → UI dùng ảnh placeholder khi cần.
-- Form admin yêu cầu `img` là URL `http`/`https` hợp lệ.
+- Form admin yêu cầu `img` là URL `http`/`https` hợp lệ và giá là số nguyên từ 1.000 ₫ đến 500.000.000 ₫.
+- **Trang admin không có đăng nhập.** Ai biết đường dẫn `admin/` (hoặc gọi thẳng MockAPI) đều có thể thêm/sửa/xóa sản phẩm. Chấp nhận được cho dự án học tập dùng MockAPI; nếu triển khai thật cần backend riêng có xác thực.
 - Tailwind Play CDN được cố định phiên bản `3.4.17` (CDN này không hỗ trợ CORS nên không dùng được `integrity`). Axios cố định `1.22.0` kèm `integrity` (SRI) — khi nâng phiên bản cần cập nhật lại mã `integrity`. Play CDN chỉ phù hợp cho demo/học tập, không dùng cho production.
