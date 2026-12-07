@@ -4,6 +4,7 @@ import {
     increaseQuantity,
     decreaseQuantity,
     removeFromCart,
+    restoreCartItem,
     getTotalPrice,
     getTotalQuantity
 } from "../store/cart.js";
@@ -91,10 +92,115 @@ const restoreFocus = (action, productId) => {
     const sameButton = cartList.querySelector(
         `[data-action="${action}"][data-id="${CSS.escape(productId)}"]`
     );
-    const fallback = cartList.querySelector("button[data-action]")
-        || document.querySelector("#cart-empty [data-cart-close]");
 
-    (sameButton || fallback)?.focus();
+    (sameButton || getFallbackFocus())?.focus();
+};
+
+const getFallbackFocus = () => {
+    return document.querySelector("#cart-list button[data-action]")
+        || document.querySelector("#cart-empty [data-cart-close]");
+};
+
+// ---- Hoàn tác khi xóa sản phẩm khỏi giỏ ----
+
+const UNDO_DURATION = 6000;
+
+// { item, index, timer } của sản phẩm vừa bị xóa
+let pendingUndo = null;
+
+const startUndoTimer = () => {
+    clearTimeout(pendingUndo.timer);
+    pendingUndo.timer = setTimeout(dismissCartUndo, UNDO_DURATION);
+};
+
+const pauseUndoTimer = () => {
+    if (pendingUndo) clearTimeout(pendingUndo.timer);
+};
+
+const resumeUndoTimer = (event) => {
+    const undoBox = document.getElementById("cart-undo");
+
+    // Chỉ chạy lại khi focus / chuột đã rời hẳn khỏi thanh hoàn tác
+    if (!pendingUndo || undoBox.contains(event.relatedTarget)) return;
+
+    startUndoTimer();
+};
+
+const renderUndo = () => {
+    const undoBox = document.getElementById("cart-undo");
+
+    if (!undoBox) return;
+
+    if (!pendingUndo) {
+        undoBox.innerHTML = "";
+        return;
+    }
+
+    undoBox.innerHTML = `
+        <div class="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-1 sm:px-6">
+            <p class="min-w-0 truncate text-sm text-slate-700">
+                Đã xóa
+                <span class="font-medium text-slate-900">${escapeHtml(pendingUndo.item.name)}</span>
+            </p>
+            <button
+                type="button"
+                data-undo
+                class="h-11 flex-none rounded-lg px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+                Hoàn tác
+            </button>
+        </div>
+    `;
+};
+
+// Ẩn thanh hoàn tác (hết giờ, hoặc khi đã đặt hàng xong)
+export const dismissCartUndo = () => {
+    if (!pendingUndo) return;
+
+    const hadFocus = document.getElementById("cart-undo")
+        ?.contains(document.activeElement);
+
+    clearTimeout(pendingUndo.timer);
+    pendingUndo = null;
+    renderUndo();
+
+    if (hadFocus) getFallbackFocus()?.focus();
+};
+
+const showUndo = (item, index) => {
+    if (pendingUndo) clearTimeout(pendingUndo.timer);
+
+    pendingUndo = { item, index, timer: null };
+    startUndoTimer();
+};
+
+const undoRemove = () => {
+    if (!pendingUndo) return;
+
+    const { item, index, timer } = pendingUndo;
+
+    clearTimeout(timer);
+    pendingUndo = null;
+
+    restoreCartItem(item, index);
+    renderCart();
+    restoreFocus("remove", String(item.id));
+};
+
+export const setupCartUndo = () => {
+    const undoBox = document.getElementById("cart-undo");
+
+    if (!undoBox) return;
+
+    undoBox.addEventListener("click", (event) => {
+        if (event.target.closest("[data-undo]")) undoRemove();
+    });
+
+    // Tạm dừng đếm giờ khi khách đang trỏ chuột / focus vào thanh hoàn tác
+    undoBox.addEventListener("mouseenter", pauseUndoTimer);
+    undoBox.addEventListener("focusin", pauseUndoTimer);
+    undoBox.addEventListener("mouseleave", resumeUndoTimer);
+    undoBox.addEventListener("focusout", resumeUndoTimer);
 };
 
 // Hiển thị giỏ hàng
@@ -131,6 +237,7 @@ export const renderCart = () => {
     cartFooter.classList.toggle("hidden", isEmpty);
     cartList.innerHTML = cartItems.map(renderCartItem).join("");
     cartTotal.textContent = formatVnd(getTotalPrice());
+    renderUndo();
 
     // Ảnh lỗi (link hỏng) thì thay bằng ảnh mặc định
     cartList.querySelectorAll("img").forEach((img) => {
@@ -148,12 +255,28 @@ export const renderCart = () => {
         const productId = button.dataset.id;
         const action = button.dataset.action;
 
+        // Lưu lại sản phẩm trước khi thao tác để có thể hoàn tác nếu nó bị xóa
+        const itemsBefore = getCartItems();
+        const index = itemsBefore.findIndex((item) => String(item.id) === productId);
+        const snapshot = index >= 0 ? { ...itemsBefore[index] } : null;
+
         if (action === "increase") {
             increaseQuantity(productId);
         } else if (action === "decrease") {
             decreaseQuantity(productId);
         } else if (action === "remove") {
             removeFromCart(productId);
+        }
+
+        // Bấm "Xóa", hoặc "−" khi số lượng đang là 1, đều xóa sản phẩm khỏi giỏ
+        const wasRemoved = snapshot
+            && !getCartItems().some((item) => String(item.id) === productId);
+
+        if (wasRemoved) {
+            showUndo(snapshot, index);
+            renderCart();
+            document.querySelector("#cart-undo [data-undo]")?.focus();
+            return;
         }
 
         renderCart();

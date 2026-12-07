@@ -66,6 +66,22 @@ export const clearCart = () => {
     clearCartStorage();
 };
 
+// Đưa sản phẩm vừa xóa trở lại đúng vị trí cũ (dùng cho "Hoàn tác").
+// Nếu trong lúc đó khách đã thêm lại sản phẩm này thì cộng dồn số lượng.
+export const restoreCartItem = (item, index) => {
+    const existingItem = cartItems.find((cartItem) => {
+        return String(cartItem.id) === String(item.id);
+    });
+
+    if (existingItem) {
+        existingItem.quantity += item.quantity;
+    } else {
+        cartItems.splice(Math.min(index, cartItems.length), 0, { ...item });
+    }
+
+    saveCart(cartItems);
+};
+
 // Đồng bộ giỏ hàng với dữ liệu sản phẩm mới nhất từ API:
 // cập nhật tên/giá/ảnh và bỏ các sản phẩm không còn tồn tại
 export const syncCartWithProducts = (products) => {

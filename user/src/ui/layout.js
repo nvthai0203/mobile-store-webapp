@@ -8,12 +8,12 @@ export const renderLayout = () => {
         <header class="bg-blue-700 text-white shadow-lg">
             <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-4 sm:px-6 lg:px-8">
 
-                <a href="../index.html" class="whitespace-nowrap rounded text-xl font-bold hover:text-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-2xl">
+                <a href="../index.html" class="inline-flex h-11 items-center whitespace-nowrap rounded text-xl font-bold hover:text-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-2xl">
                     PHONE STORE
                 </a>
 
                 <nav class="flex items-center gap-4">
-                    <a href="../index.html" class="hidden rounded text-sm font-medium text-blue-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline">
+                    <a href="../index.html" class="hidden h-11 items-center rounded px-1 text-sm font-medium text-blue-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex">
                         Trang chủ
                     </a>
 

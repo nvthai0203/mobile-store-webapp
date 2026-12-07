@@ -49,10 +49,10 @@ mobile-store-webapp/
 │       │   └── cart.js            # Logic giỏ hàng + đồng bộ giá với API
 │       └── ui/
 │           ├── layout.js
-│           ├── productList.js     # Thẻ sản phẩm, mở chi tiết, trạng thái không có kết quả
+│           ├── productList.js     # Thẻ sản phẩm, khung xương khi tải, lỗi + "Thử lại", không có kết quả
 │           ├── productDetail.js   # Modal chi tiết sản phẩm (thông số, camera)
 │           ├── addToCart.js       # Thêm vào giỏ + phản hồi (nút, badge, toast)
-│           ├── cartView.js        # Danh sách trong giỏ: +/-, xóa, tổng tiền
+│           ├── cartView.js        # Danh sách trong giỏ: +/-, xóa (có "Hoàn tác"), tổng tiền
 │           ├── cartDrawer.js      # Ngăn kéo giỏ hàng (mở/đóng, focus, Esc)
 │           ├── focusTrap.js       # Giữ focus trong modal/drawer, Esc để đóng
 │           ├── icons.js           # Icon SVG dùng chung
