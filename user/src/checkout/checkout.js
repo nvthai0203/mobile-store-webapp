@@ -5,7 +5,7 @@ import {
     getTotalPrice,
     getTotalQuantity
 } from "../store/cart.js";
-import { renderCart } from "../ui/cartView.js";
+import { renderCart, dismissCartUndo } from "../ui/cartView.js";
 import { closeCartDrawer } from "../ui/cartDrawer.js";
 import { createFocusTrap } from "../ui/focusTrap.js";
 import { showToast } from "../ui/toast.js";
@@ -191,6 +191,7 @@ export const setupCheckout = () => {
         renderOrderSummary(values, items, getTotalPrice());
 
         clearCart();
+        dismissCartUndo();
         renderCart();
         form.reset();
 

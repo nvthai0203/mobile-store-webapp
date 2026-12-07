@@ -1,8 +1,8 @@
 
 import { renderLayout } from "./ui/layout.js";
 import { getProducts } from "./services/productService.js";
-import { renderProducts } from "./ui/productList.js";
-import { renderCart } from "./ui/cartView.js";
+import { renderProducts, renderProductSkeletons, renderProductsError } from "./ui/productList.js";
+import { renderCart, setupCartUndo } from "./ui/cartView.js";
 import { setupCartDrawer } from "./ui/cartDrawer.js";
 import { setupProductDetail } from "./ui/productDetail.js";
 import { setupCheckout } from "./checkout/checkout.js";
@@ -134,6 +134,7 @@ const syncCart = () => {
 // Lấy danh sách sản phẩm từ API
 const fetchProducts = async () => {
     setStatus("Đang tải danh sách sản phẩm...");
+    renderProductSkeletons();
 
     try {
         allProducts = await getProducts();
@@ -143,7 +144,8 @@ const fetchProducts = async () => {
         syncCart();
     } catch (error) {
         console.error("Lỗi:", error);
-        setStatus("Không tải được danh sách sản phẩm. Vui lòng thử lại sau.", true);
+        setStatus("Không tải được danh sách sản phẩm.", true);
+        renderProductsError(fetchProducts);
     }
 };
 
@@ -171,6 +173,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Giỏ hàng và thanh toán dùng LocalStorage nên không phụ thuộc vào API
     renderCart();
+    setupCartUndo();
     setupCartDrawer();
     setupProductDetail();
     setupCheckout();
