@@ -2,3 +2,19 @@ img.product-thumb {
   object-fit: cover;
   background: #e2e8f0;
 }
+
+@keyframes cart-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+.cart-bump {
+  animation: cart-bump 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-bump {
+    animation: none;
+  }
+}

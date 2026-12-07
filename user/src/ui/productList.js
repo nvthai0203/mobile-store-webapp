@@ -1,15 +1,29 @@
 
 import { addToCart } from "../store/cart.js";
-import { renderCart } from "./cartView.js";
+import { renderCart, bumpCartCount } from "./cartView.js";
+import { showToast } from "./toast.js";
 import { escapeHtml } from "../../../shared/utils/escapeHtml.js";
 import { formatVnd } from "../../../shared/utils/format.js";
 import { PLACEHOLDER_IMG } from "../../../shared/config/api.js";
+import { resolveImg } from "../../../shared/utils/image.js";
 
-// Chỉ dùng URL http/https, còn lại hiển thị ảnh mặc định
-const resolveImg = (img) => {
-    const url = String(img || "").trim();
+const ADD_BUTTON_LABEL = "Thêm vào giỏ hàng";
+const ADDED_BUTTON_LABEL = "✓ Đã thêm";
+const FEEDBACK_DURATION = 1500;
 
-    return /^https?:\/\//i.test(url) ? url : PLACEHOLDER_IMG;
+// Nút tạm chuyển sang "✓ Đã thêm" (màu xanh lá) rồi trở lại như cũ
+const showAddedFeedback = (button) => {
+    clearTimeout(Number(button.dataset.feedbackTimer));
+
+    button.textContent = ADDED_BUTTON_LABEL;
+    button.classList.replace("bg-blue-600", "bg-emerald-600");
+    button.classList.replace("hover:bg-blue-700", "hover:bg-emerald-700");
+
+    button.dataset.feedbackTimer = setTimeout(() => {
+        button.textContent = ADD_BUTTON_LABEL;
+        button.classList.replace("bg-emerald-600", "bg-blue-600");
+        button.classList.replace("hover:bg-emerald-700", "hover:bg-blue-700");
+    }, FEEDBACK_DURATION);
 };
 
 export const renderProducts = (products, emptyMessage = "Không có sản phẩm phù hợp.") => {
@@ -53,9 +67,9 @@ export const renderProducts = (products, emptyMessage = "Không có sản phẩm
                 <button
                     type="button"
                     data-product-id="${escapeHtml(product.id)}"
-                    class="w-full bg-blue-600 text-white py-2 rounded-lg mt-4"
+                    class="w-full rounded-lg bg-blue-600 py-2.5 mt-4 font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                 >
-                    Thêm vào giỏ hàng
+                    ${ADD_BUTTON_LABEL}
                 </button>
             </div>
         `;
@@ -82,6 +96,9 @@ export const renderProducts = (products, emptyMessage = "Không có sản phẩm
         if (product) {
             addToCart(product);
             renderCart();
+            showAddedFeedback(button);
+            bumpCartCount();
+            showToast(`Đã thêm "${product.name}" vào giỏ hàng.`);
         }
     };
 };

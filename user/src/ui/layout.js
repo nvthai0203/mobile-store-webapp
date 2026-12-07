@@ -4,9 +4,9 @@ export const renderLayout = () => {
 
     appHeader.innerHTML = `
         <header class="bg-blue-700 text-white shadow-lg">
-            <div class="max-w-7xl mx-auto px-4 py-5 flex justify-between items-center gap-4">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-4 sm:px-6 lg:px-8">
 
-                <a href="../index.html" class="text-2xl font-bold hover:text-blue-100">
+                <a href="../index.html" class="whitespace-nowrap text-xl font-bold hover:text-blue-100 sm:text-2xl">
                     PHONE STORE
                 </a>
 
@@ -18,12 +18,15 @@ export const renderLayout = () => {
                     <button
                         id="btn-cart"
                         type="button"
-                        class="bg-white text-blue-700 px-5 py-2 rounded-lg font-semibold hover:bg-gray-100"
+                        aria-controls="cart-drawer"
+                        aria-expanded="false"
+                        class="flex h-11 items-center gap-2 whitespace-nowrap rounded-lg bg-white px-3 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-700 sm:px-4"
                     >
-                        🛒 Giỏ hàng
+                        <span aria-hidden="true">🛒</span>
+                        <span class="sr-only sm:not-sr-only">Giỏ hàng</span>
                         <span
                             id="cart-count"
-                            class="bg-red-600 text-white text-xs font-bold rounded-full px-2 py-1"
+                            class="inline-block min-w-6 rounded-full bg-red-600 px-2 py-0.5 text-center text-xs font-bold text-white"
                         >
                             0
                         </span>
@@ -33,14 +36,4 @@ export const renderLayout = () => {
             </div>
         </header>
     `;
-
-    const btnCart = document.getElementById("btn-cart");
-    const cartSection = document.getElementById("cart-section");
-
-    btnCart.addEventListener("click", () => {
-        cartSection.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
-    });
 };
