@@ -3,6 +3,7 @@ import { renderLayout } from "./ui/layout.js";
 import { getProducts } from "./services/productService.js";
 import { renderProducts } from "./ui/productList.js";
 import { renderCart } from "./ui/cartView.js";
+import { setupCartDrawer } from "./ui/cartDrawer.js";
 import { setupCheckout } from "./checkout/checkout.js";
 import { syncCartWithProducts } from "./store/cart.js";
 import { showToast } from "./ui/toast.js";
@@ -82,6 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Giỏ hàng và thanh toán dùng LocalStorage nên không phụ thuộc vào API
     renderCart();
+    setupCartDrawer();
     setupCheckout();
 
     // Xử lý bộ lọc sản phẩm

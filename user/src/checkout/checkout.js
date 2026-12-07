@@ -6,6 +6,7 @@ import {
     getTotalQuantity
 } from "../store/cart.js";
 import { renderCart } from "../ui/cartView.js";
+import { closeCartDrawer } from "../ui/cartDrawer.js";
 import { showToast } from "../ui/toast.js";
 import { formatVnd } from "../../../shared/utils/format.js";
 
@@ -98,6 +99,10 @@ const openCheckout = () => {
 
     const modal = getModal();
     const form = getForm();
+
+    // Đóng drawer giỏ hàng trước (focus trả về nút Giỏ hàng trên header),
+    // để khi đóng modal thanh toán focus quay về đúng chỗ
+    closeCartDrawer();
 
     showErrors(form, {});
 

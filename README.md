@@ -30,7 +30,8 @@ mobile-store-webapp/
 │   │   └── Product.js             # Product.fromApi(), toPayload()
 │   └── utils/
 │       ├── escapeHtml.js          # Escape HTML chống XSS
-│       └── format.js              # formatVnd() – format tiền VND
+│       ├── format.js              # formatVnd() – format tiền VND
+│       └── image.js               # resolveImg() – URL ảnh hợp lệ hoặc placeholder
 │
 ├── user/                          # Trang bán hàng (khách)
 │   ├── index.html                 # Tailwind CDN + Axios CDN
@@ -48,8 +49,9 @@ mobile-store-webapp/
 │       │   └── cart.js            # Logic giỏ hàng + đồng bộ giá với API
 │       └── ui/
 │           ├── layout.js
-│           ├── productList.js     # List + filter type
-│           ├── cartView.js        # renderCart, +/-, xóa
+│           ├── productList.js     # List + filter type + phản hồi khi thêm vào giỏ
+│           ├── cartView.js        # Danh sách trong giỏ: +/-, xóa, tổng tiền
+│           ├── cartDrawer.js      # Ngăn kéo giỏ hàng (mở/đóng, focus, Esc)
 │           └── toast.js           # Thông báo ngắn
 │
 └── admin/                         # Trang quản trị
